@@ -29,6 +29,11 @@ Sentry.init({
 	// Recorded only after statistics consent; see utils/sentryReplay.ts.
 	replaysSessionSampleRate,
 	replaysOnErrorSampleRate,
+	// Send sentry-trace and baggage to our API, so an error in casspea-api
+	// joins this visitor's trace and replay. The API must allow both headers
+	// in CORS first (casspea-v2 erp/settings.py CORS_ALLOW_HEADERS), or every
+	// call to it fails its preflight. A string matches anywhere in the URL.
+	tracePropagationTargets: process.env.NEXT_PUBLIC_HOST ? [process.env.NEXT_PUBLIC_HOST] : [],
 });
 
 installSentryReplay();
