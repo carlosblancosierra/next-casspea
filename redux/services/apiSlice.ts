@@ -4,6 +4,7 @@ import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolk
 import { Mutex } from 'async-mutex';
 import jwt_decode, { jwtDecode } from 'jwt-decode';
 import { setAuth, logout } from '../features/auth/authSlice';
+import { reportFailedApiCall } from '@/utils/apiErrors';
 
 const mutex = new Mutex();
 
@@ -134,6 +135,10 @@ export const baseQueryWithReauth: BaseQueryFn<
       result = await baseFetch(args, api, extraOptions);
     }
   }
+
+  // RTK Query returns failures instead of throwing, so Sentry would never
+  // see them. See utils/apiErrors.ts.
+  if (result.error) reportFailedApiCall(args, api.endpoint, result.error);
 
   return result;
 };
