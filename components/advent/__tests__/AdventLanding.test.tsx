@@ -59,7 +59,7 @@ describe('AdventLanding, shop variant', () => {
         expect(data['@type']).toBe('Product');
         expect(data.brand.name).toBe('CassPea');
         expect(data.offers).toMatchObject({ price: '59.99', priceCurrency: 'GBP', availability: 'https://schema.org/InStock' });
-        expect(data.aggregateRating).toMatchObject({ ratingValue: '4.6' });
+        expect(data.aggregateRating).toMatchObject({ ratingValue: '4.7', reviewCount: 83 });
     });
 
     it('hides the bonus row until it is confirmed', () => {

@@ -8,7 +8,7 @@ import { TRUSTPILOT_REVIEWS } from './trustpilotReviews';
 
 // Every quoted review here is a five-star one, so the cards carry Trustpilot's
 // own five-star mark. The 4.5 asset stays where it belongs: on the aggregate,
-// which is 4.6.
+// which is 4.7.
 const SEE_ALL_LINK = buttonClasses({ variant: 'secondary', size: 'sm' });
 
 const reviews = TRUSTPILOT_REVIEWS;
