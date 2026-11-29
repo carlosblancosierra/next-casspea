@@ -60,6 +60,7 @@
 		"eslint-config-next": "14.2.35",
 		"jest": "^30.4.2",
 		"jest-environment-jsdom": "^30.4.1",
+		"playwright": "1.63.0",
 		"typescript": "^5.3.3"
 	}
 }

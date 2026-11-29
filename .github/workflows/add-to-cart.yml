@@ -1,0 +1,97 @@
+name: Add to cart
+
+# Before merging: does this branch still let customers add to the cart?
+# See scripts/smoke/README.md.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  this-branch:
+    name: This branch, against production's CORS rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version comes from the packageManager field in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The site calls this stand-in instead of the API. It asks the
+      # production API every CORS preflight and passes its answer back, so a
+      # header production refuses is refused here too. Nothing is written to
+      # production.
+      - name: Start a stand-in for the API with production's CORS rules
+        run: |
+          mkdir -p smoke-artifacts
+          python3 scripts/smoke/production_cors_proxy.py 3999 smoke-artifacts/api.log &
+
+      - name: Build this branch
+        run: pnpm run build
+        env:
+          NEXT_PUBLIC_HOST: http://localhost:3999
+          # Sentry on, as in production, so its fetch instrumentation runs
+          # (it was what added the refused headers). Events go nowhere.
+          NEXT_PUBLIC_SENTRY_DSN: https://public@sentry.invalid/1
+
+      - name: Start the site
+        run: |
+          pnpm start --port 3000 > smoke-artifacts/next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
+          echo "The site did not start"; cat smoke-artifacts/next.log; exit 1
+
+      - name: Add to cart
+        run: node scripts/smoke/add-to-cart.mjs
+        env:
+          BASE_URL: http://localhost:3000
+          API_URL: http://localhost:3999
+          CLEAN_UP: '0'
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: add-to-cart-this-branch
+          path: smoke-artifacts
+
+  live-site:
+    name: Live site, right now
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Add to cart on www.casspea.co.uk
+        run: node scripts/smoke/add-to-cart.mjs
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: add-to-cart-live-site
+          path: smoke-artifacts

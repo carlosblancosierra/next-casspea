@@ -1,0 +1,70 @@
+name: Live site
+
+# After every merge to main: wait until Amplify has deployed it, then add to
+# the cart on www.casspea.co.uk. Also every 30 minutes, and on demand from
+# the Actions tab. Every run reports to Sentry, which emails when one fails
+# or stops arriving. See scripts/smoke/README.md.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer merge replaces the wait for an older one.
+  group: live-site-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  # Sentry cron monitor "storefront-add-to-cart" in casspea-web. The key is
+  # the public DSN key the site already ships with (next.config.js).
+  SENTRY_CRON: https://o4512420674535424.ingest.us.sentry.io/api/4512420747476992/cron/storefront-add-to-cart/eeda0ca8b0b43d8a26e17d7757ce1ae5/
+
+jobs:
+  add-to-cart:
+    runs-on: ubuntu-latest
+    # Amplify can take over an hour to deploy a merge.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # pnpm version comes from the packageManager field in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Wait for this merge to go live
+        if: github.event_name == 'push'
+        run: node scripts/smoke/wait-for-release.mjs
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          WAIT_MINUTES: '150'
+
+      - name: Add to cart on www.casspea.co.uk
+        run: node scripts/smoke/add-to-cart.mjs
+
+      - name: Report to Sentry
+        if: ${{ !cancelled() }}
+        run: curl -sf -o /dev/null "${SENTRY_CRON}?status=${{ job.status == 'success' && 'ok' || 'error' }}&environment=production" || echo "Could not reach Sentry"
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-site
+          path: smoke-artifacts

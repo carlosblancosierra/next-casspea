@@ -64,3 +64,5 @@ next-env.d.ts
 .eslintcache
 
 package-lock.json
+# Add to cart check output (scripts/smoke)
+smoke-artifacts/
