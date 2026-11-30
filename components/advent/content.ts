@@ -151,7 +151,7 @@ export const COPY = {
         heading: "The Easiest Gift You'll Buy This Year",
         items: [
             { icon: 'heart', title: 'Joy, 24 times over', body: 'One gift that gets opened again every morning until Christmas Eve.' },
-            { icon: 'star', title: 'Rated Excellent', body: '4.6 out of 5 on Trustpilot. Handmade in London, in small batches.' },
+            { icon: 'star', title: 'Rated Excellent', body: '4.7 out of 5 on Trustpilot. Handmade in London, in small batches.' },
             { icon: 'calendar', title: 'Here before 1 December', body: 'Order by Thursday 26 November, 12pm, and door one is ready on time.' },
             { icon: 'box', title: 'No effort at all', body: 'Ready to give, delivered free. Send it straight to them.' },
         ],
