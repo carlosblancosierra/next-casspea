@@ -5,6 +5,7 @@ import Provider from '@/redux/provider';
 import { Footer, Navbar } from '@/components/common';
 import { Setup, AnalyticsProvider } from '@/components/utils';
 import AnnouncementBar from '@/components/common/AnnouncementBar';
+import { getChristmasPhase } from '@/utils/christmasDelivery';
 import Script from 'next/script';
 import LayoutWrapper from '@/components/common/LayoutWrapper';
 import dynamic from 'next/dynamic';
@@ -126,7 +127,9 @@ export default function RootLayout({
           <SummerBreakPopup />
           <LayoutWrapper>
             <div className="flex flex-col min-h-screen relative z-1">
-              <AnnouncementBar />
+              {/* The phase as of this render, so the bar's HTML already has
+                  the countdown; the visitor's clock corrects it if needed. */}
+              <AnnouncementBar christmasPhase={getChristmasPhase(new Date())} />
               <Navbar />
               <main className="flex-grow pt-2 mx-4">
                 {children}

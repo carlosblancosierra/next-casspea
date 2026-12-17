@@ -23,6 +23,8 @@ import { formatCurrency } from '@/utils/currency';
 import { isStorePickup } from './constants';
 import { track, rememberPendingPurchase, toAnalyticsItem, toAmount, CURRENCY } from '@/utils/analytics';
 import { buttonClasses } from '@/components/common/Button';
+import { getChristmasDeliveryNote } from '@/utils/christmasDelivery';
+import { useChristmasNow } from '@/hooks/useChristmasNow';
 
 const CheckoutConfirm = () => {
     const [isProcessing, setIsProcessing] = useState(false);
@@ -55,6 +57,9 @@ const CheckoutConfirm = () => {
     const [createStripeSession] = useCreateStripeCheckoutSessionMutation();
     const [updateShippingOption] = useUpdateShippingOptionMutation();
     const [updateCart] = useUpdateCartMutation();
+    // Said again next to the pay button: an option past its Christmas cutoff
+    // can still be bought, but not without the customer having read that.
+    const christmasNow = useChristmasNow(60_000);
 
     // Leaving for Stripe is a full navigation, so coming back through the
     // browser's back/forward cache restores this component with isProcessing
@@ -193,6 +198,9 @@ const CheckoutConfirm = () => {
     const selectedOption = shippingCompanies
         ?.flatMap(company => company.shipping_options)
         .find(option => option.id === selectedShippingOption);
+    const christmasNote = selectedOption && christmasNow
+        ? getChristmasDeliveryNote(selectedOption, christmasNow)
+        : null;
     const totalWithShipping = cart && selectedOption
         ? parseFloat(cart.discounted_total) + parseFloat(selectedOption.price)
         : undefined;
@@ -247,6 +255,14 @@ const CheckoutConfirm = () => {
                                 {formatCurrency(totalWithShipping)}
                             </dd>
                         </dl>
+                    )}
+
+                    {christmasNote?.tone === 'late' && selectedOption && (
+                        <div className="rounded-md border border-amber-200 dark:border-amber-700 p-4 bg-amber-50 dark:bg-amber-900/20">
+                            <p className="text-sm text-amber-800 dark:text-amber-200">
+                                <strong>{selectedOption.name}:</strong> {christmasNote.text}
+                            </p>
+                        </div>
                     )}
 
                     {/* Not pinned. A sticky bar covers content on small screens

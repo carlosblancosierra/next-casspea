@@ -11,6 +11,7 @@ import ProductAccordion from './ProductAccordion';
 import ProductFormBoxes from './ProductFormBoxes';
 import QuickBoxBuilder from './QuickBoxBuilder';
 import ProductFormGeneral from './ProductFormGeneral';
+import ChristmasDeliveryCountdown from '@/components/common/ChristmasDeliveryCountdown';
 import FlavourGrid from '../flavours/FlavourCarousel';
 import Reviews from '../common/Reviews';
 import ProductCard from '../store/ProductCard';
@@ -122,6 +123,7 @@ const ProductTemplate: React.FC<{ slug: string; initialProducts?: Product[] }> =
 				</div>
 
 				<div ref={formRef} id="product-form" className="flex flex-col top-48 py-0 w-full gap-y-12 scroll-mt-24">
+					<div>
 					<Suspense fallback="Loading...">
 						{isSignatureBox ? (
 							variantLoading ? (
@@ -141,6 +143,12 @@ const ProductTemplate: React.FC<{ slug: string; initialProducts?: Product[] }> =
 							<ProductFormGeneral product={product} />
 						)}
 					</Suspense>
+					{/* Under the form, so under its Add to Cart whichever form
+					    this product uses. Not on a sold-out product. */}
+					{!product.sold_out && (
+						<ChristmasDeliveryCountdown variant="inline" className="mt-4" />
+					)}
+					</div>
 				</div>
 
 				<div className="block md:hidden mt-10">

@@ -573,3 +573,46 @@ describe('a product posted on a fixed day', () => {
         expect(screen.getByText('When do you need it?')).toBeInTheDocument();
     });
 });
+
+describe('CheckoutShippingOptions at Christmas', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        window.sessionStorage.clear();
+        mockUseGetCartQuery.mockReturnValue({ data: makeCart(), isLoading: false, error: undefined });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    const showOptions = async (now: string) => {
+        jest.useFakeTimers().setSystemTime(new Date(now));
+        const user = setupUser();
+        renderOptions();
+        await answerAsap(user);
+    };
+
+    it('before Friday 1pm, says both Tracked services still make Christmas', async () => {
+        await showOptions('2026-12-17T16:00:00Z');
+        expect(paragraph(/^Order by Fri 18 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+        expect(paragraph(/^Order by Mon 21 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+    });
+
+    it('after Friday 1pm, still offers Tracked 48 but says it will miss Christmas', async () => {
+        await showOptions('2026-12-19T10:00:00Z');
+        const tracked48 = screen.getByRole('radio', { name: /Tracked 48/ });
+        expect(tracked48).not.toBeDisabled();
+        expect(paragraph(/^Not expected to arrive before Christmas: the last order time for Tracked 48/)).toBeInTheDocument();
+        expect(paragraph(/^Order by Mon 21 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+    });
+
+    it('after Monday 1pm, marks both as missing Christmas and leaves Special Delivery alone', async () => {
+        await showOptions('2026-12-22T10:00:00Z');
+        expect(paragraphs(/^Not expected to arrive before Christmas/)).toHaveLength(2);
+        expect(screen.getByRole('radio', { name: /Tracked 24/ })).not.toBeDisabled();
+    });
+
+    it('says nothing about Christmas after 27 December', async () => {
+        await showOptions('2026-12-28T10:00:00Z');
+        expect(paragraphs(/Christmas/)).toHaveLength(0);
+    });
+});

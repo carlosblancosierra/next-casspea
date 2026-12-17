@@ -8,7 +8,7 @@
 /**
  * Last order time for a 1 December start: Thursday 26 November 2026, 12:00
  * London time. London is on GMT then, so that is 12:00 UTC. The home page's
- * ChristmasDeliveryCountdown reads it from here too.
+ * AdventDeliveryCountdown reads it from here too.
  */
 export const ORDER_DEADLINE_ISO = '2026-11-26T12:00:00Z';
 export const ORDER_DEADLINE = new Date(ORDER_DEADLINE_ISO);

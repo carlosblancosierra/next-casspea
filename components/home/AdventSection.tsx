@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { getProduct } from '@/utils/products';
-import ChristmasDeliveryCountdown from '@/components/common/ChristmasDeliveryCountdown';
+import AdventDeliveryCountdown from '@/components/common/AdventDeliveryCountdown';
 import { buttonClasses } from '@/components/common/Button';
 
 /**
@@ -49,7 +49,7 @@ export default async function AdventSection() {
           A 24-day countdown to Christmas with 24 delicious treats.
         </p>
 
-        <ChristmasDeliveryCountdown />
+        <AdventDeliveryCountdown />
 
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <Link

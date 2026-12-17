@@ -6,6 +6,9 @@ import ShippingDatePicker from './ShippingDatePicker';
 import type { ShippingCompany, ShippingOption } from '@/types/shipping';
 import { isStorePickup } from './constants';
 import { getEarliestDispatch, getFixedDispatch, isShippingDay, HOLIDAY_SHIP_DATE } from '@/utils/shippingDays';
+import { getChristmasDeliveryNote } from '@/utils/christmasDelivery';
+import { useChristmasNow } from '@/hooks/useChristmasNow';
+import ChristmasDeliveryCountdown from '@/components/common/ChristmasDeliveryCountdown';
 
 // Re-exported for existing imports of these types from this module.
 export type { ShippingCompany, ShippingOption };
@@ -56,6 +59,9 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
     const [neededBy, setNeededBy] = useState<Date | null>(null);
     const [timing, setTiming] = useState<'asap' | 'by_date' | null>(null);
     const [showDispatchPicker, setShowDispatchPicker] = useState(false);
+    // For the Christmas notes on Tracked 48 / 24. Null until hydrated, so the
+    // notes only appear on the client; a minute is precise enough for them.
+    const christmasNow = useChristmasNow(60_000);
     const pickupOptionId = shippingCompanies
         ?.flatMap(company => company.shipping_options)
         .find(isStorePickup)?.id;
@@ -347,6 +353,10 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                 Delivery
             </h2>
 
+            {deliveryType === 'shipping' && (
+                <ChristmasDeliveryCountdown variant="inline" className="mb-4" />
+            )}
+
             {/* A fixed posting day replaces the Ship / Collect choice with a
                 sentence. A control that silently vanished would be a mystery;
                 this says what happened and why. */}
@@ -586,6 +596,11 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                             {allShippingOptions.map((option) => {
                                 const isOptionDisabled = option.disabled;
                                 const plan = planFor(option);
+                                // Still on sale after its Christmas cutoff; the
+                                // customer is told, not stopped.
+                                const christmasNote = christmasNow
+                                    ? getChristmasDeliveryNote(option, christmasNow)
+                                    : null;
                                 return (
                                     <label
                                         key={option.id}
@@ -633,6 +648,15 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                                                                 ? <>Arrives <strong>{plan.arrivalLabel}</strong></>
                                                                 : <>Arrives between <strong>{plan.earliestLabel}</strong> and <strong>{plan.latestLabel}</strong></>}
                                                         </p>
+
+                                                        {christmasNote && (
+                                                            <p className={`mt-1 text-sm font-medium ${christmasNote.tone === 'late'
+                                                                ? 'text-red-600 dark:text-red-400'
+                                                                : 'text-primary dark:text-primary-light'}`}
+                                                            >
+                                                                {christmasNote.text}
+                                                            </p>
+                                                        )}
 
                                                         {option.guaranteed && (
                                                             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-green-100 dark:bg-green-900/30 px-2 py-0.5 text-xs font-medium text-green-800 dark:text-green-300">
