@@ -1,23 +1,33 @@
 import {
-    COUNTDOWN_END,
+    DISPATCH_RESUMES,
     getChristmasDeliveryNote,
     getChristmasPhase,
     getChristmasService,
     getPhaseDeadline,
     getTimeLeft,
+    isHeldForJanuary,
+    LAST_COLLECTION,
+    ORDERS_REOPEN,
     parseXmasNow,
+    PICKUP_ORDER_CUTOFF,
+    SPECIAL_DELIVERY_CUTOFF,
     TRACKED_24_CUTOFF,
     TRACKED_48_CUTOFF,
 } from '@/utils/christmasDelivery';
+import { getEarliestDispatch, getNextShippingDays, isShippingDay } from '@/utils/shippingDays';
 
 const at = (iso: string) => new Date(iso);
 
-describe('Christmas delivery schedule', () => {
-    it('closes Tracked 48 on Friday 18 Dec and Tracked 24 on Monday 21 Dec, both at 1pm London', () => {
-        // December in London is GMT, so 13:00 London is 13:00 UTC.
+describe('Christmas last order times', () => {
+    it('match the times set on the backend, in London time', () => {
+        // December and January in London are GMT, so London time is UTC.
         expect(TRACKED_48_CUTOFF.toISOString()).toBe('2026-12-18T13:00:00.000Z');
         expect(TRACKED_24_CUTOFF.toISOString()).toBe('2026-12-21T13:00:00.000Z');
-        expect(COUNTDOWN_END.toISOString()).toBe('2026-12-28T00:00:00.000Z');
+        expect(SPECIAL_DELIVERY_CUTOFF.toISOString()).toBe('2026-12-22T13:00:00.000Z');
+        expect(LAST_COLLECTION.toISOString()).toBe('2026-12-23T14:00:00.000Z');
+        expect(PICKUP_ORDER_CUTOFF.toISOString()).toBe('2026-12-23T12:00:00.000Z');
+        expect(ORDERS_REOPEN.toISOString()).toBe('2026-12-27T00:00:00.000Z');
+        expect(DISPATCH_RESUMES.toISOString()).toBe('2027-01-12T00:00:00.000Z');
     });
 
     it.each([
@@ -25,19 +35,27 @@ describe('Christmas delivery schedule', () => {
         ['2026-12-18T12:59:59Z', 'tracked48'],
         ['2026-12-18T13:00:00Z', 'tracked24'],
         ['2026-12-19T10:00:00Z', 'tracked24'],
-        ['2026-12-21T13:00:00Z', 'closed'],
-        ['2026-12-22T10:00:00Z', 'closed'],
-        ['2026-12-27T23:59:59Z', 'closed'],
-        ['2026-12-28T00:00:00Z', null],
-        ['2026-12-28T10:00:00Z', null],
+        ['2026-12-21T13:00:00Z', 'special'],
+        ['2026-12-22T10:00:00Z', 'special'],
+        ['2026-12-22T13:00:00Z', 'pickup'],
+        ['2026-12-23T11:59:59Z', 'pickup'],
+        ['2026-12-23T12:00:00Z', 'closed'],
+        ['2026-12-26T23:59:59Z', 'closed'],
+        ['2026-12-27T00:00:00Z', 'reopened'],
+        ['2026-12-28T10:00:00Z', 'reopened'],
+        ['2027-01-11T23:59:59Z', 'reopened'],
+        ['2027-01-12T00:00:00Z', null],
     ])('at %s the phase is %s', (iso, phase) => {
         expect(getChristmasPhase(at(iso))).toBe(phase);
     });
 
-    it('counts down to the phase deadline, and to nothing once closed', () => {
+    it('counts down to the next last order time, and to nothing while closed', () => {
         expect(getPhaseDeadline('tracked48')).toBe(TRACKED_48_CUTOFF);
         expect(getPhaseDeadline('tracked24')).toBe(TRACKED_24_CUTOFF);
+        expect(getPhaseDeadline('special')).toBe(SPECIAL_DELIVERY_CUTOFF);
+        expect(getPhaseDeadline('pickup')).toBe(PICKUP_ORDER_CUTOFF);
         expect(getPhaseDeadline('closed')).toBeNull();
+        expect(getPhaseDeadline('reopened')).toBeNull();
         expect(getTimeLeft(TRACKED_48_CUTOFF, at('2026-12-17T16:00:00Z'))).toEqual({
             days: 0, hours: 21, minutes: 0, seconds: 0,
         });
@@ -50,47 +68,57 @@ describe('Christmas delivery schedule', () => {
         expect(parseXmasNow('2026-12-19')).toBeNull();
         expect(parseXmasNow(null)).toBeNull();
     });
+
+    it('holds orders for 12 January only between reopening and then', () => {
+        expect(isHeldForJanuary(at('2026-12-26T10:00:00Z'))).toBe(false);
+        expect(isHeldForJanuary(at('2026-12-27T10:00:00Z'))).toBe(true);
+        expect(isHeldForJanuary(at('2027-01-12T10:00:00Z'))).toBe(false);
+    });
 });
 
 describe('Christmas notes on delivery options', () => {
     const tracked48 = { name: 'Tracked 48®' };
     const tracked24 = { name: 'Tracked 24®' };
+    const special = { name: 'Special Delivery' };
 
-    it('recognises the services by name and leaves the others alone', () => {
+    it('recognises the services by name and leaves collection alone', () => {
         expect(getChristmasService(tracked48)).toBe('tracked48');
         expect(getChristmasService(tracked24)).toBe('tracked24');
-        expect(getChristmasService({ name: 'Special Delivery' })).toBeNull();
+        expect(getChristmasService(special)).toBe('special');
         expect(getChristmasService({ name: 'Pick up' })).toBeNull();
-        expect(getChristmasDeliveryNote({ name: 'Special Delivery' }, at('2026-12-22T10:00:00Z'))).toBeNull();
     });
 
-    it('before Friday 1pm both services make Christmas', () => {
+    it('gives each service its own last order time while it is ahead', () => {
         const now = at('2026-12-17T16:00:00Z');
-        expect(getChristmasDeliveryNote(tracked48, now)).toEqual({
-            tone: 'onTime', text: 'Order by Fri 18 Dec, 1pm for Christmas delivery.',
-        });
-        expect(getChristmasDeliveryNote(tracked24, now)).toEqual({
-            tone: 'onTime', text: 'Order by Mon 21 Dec, 1pm for Christmas delivery.',
-        });
+        expect(getChristmasDeliveryNote(tracked48, now)).toBe('Order by Fri 18 Dec, 1pm for Christmas delivery.');
+        expect(getChristmasDeliveryNote(tracked24, now)).toBe('Order by Mon 21 Dec, 1pm for Christmas delivery.');
+        expect(getChristmasDeliveryNote(special, now)).toBe('Order by Tue 22 Dec, 1pm for Christmas delivery.');
     });
 
-    it('after Friday 1pm Tracked 48 is still offered but marked late, and points at Tracked 24', () => {
-        const now = at('2026-12-19T10:00:00Z');
-        const note = getChristmasDeliveryNote(tracked48, now);
-        expect(note?.tone).toBe('late');
-        expect(note?.text).toContain('Not expected to arrive before Christmas');
-        expect(note?.text).toContain('Choose Tracked 24 by Mon 21 Dec, 1pm');
-        expect(getChristmasDeliveryNote(tracked24, now)?.tone).toBe('onTime');
+    it('says nothing once it has passed: the backend sends the option disabled with the reason', () => {
+        const now = at('2026-12-21T14:00:00Z');
+        expect(getChristmasDeliveryNote(tracked48, now)).toBeNull();
+        expect(getChristmasDeliveryNote(tracked24, now)).toBeNull();
+        expect(getChristmasDeliveryNote(special, now)).toBe('Order by Tue 22 Dec, 1pm for Christmas delivery.');
+        expect(getChristmasDeliveryNote(special, at('2027-01-13T10:00:00Z'))).toBeNull();
+    });
+});
+
+describe('Christmas break in posting days', () => {
+    it('posts and collects nothing from 24 Dec to 11 Jan', () => {
+        expect(isShippingDay(new Date(2026, 11, 23))).toBe(true);
+        expect(isShippingDay(new Date(2026, 11, 24))).toBe(false);
+        expect(isShippingDay(new Date(2026, 11, 29))).toBe(false);
+        expect(isShippingDay(new Date(2027, 0, 11))).toBe(false);
+        expect(isShippingDay(new Date(2027, 0, 12))).toBe(true);
     });
 
-    it('after Monday 1pm both are marked late, and nothing is said after 27 December', () => {
-        const now = at('2026-12-22T10:00:00Z');
-        expect(getChristmasDeliveryNote(tracked48, now)?.tone).toBe('late');
-        expect(getChristmasDeliveryNote(tracked48, now)?.text).not.toContain('Choose Tracked 24');
-        expect(getChristmasDeliveryNote(tracked24, now)).toEqual({
-            tone: 'late',
-            text: 'Not expected to arrive before Christmas: the last order time for Tracked 24 was Mon 21 Dec, 1pm.',
-        });
-        expect(getChristmasDeliveryNote(tracked24, at('2026-12-28T10:00:00Z'))).toBeNull();
+    it('posts an order taken after reopening on Tue 12 Jan', () => {
+        expect(getEarliestDispatch(at('2026-12-28T09:00:00Z'))).toEqual(new Date(2027, 0, 12));
+    });
+
+    it('offers 23 Dec and then 12 Jan to collect', () => {
+        const days = getNextShippingDays(new Date(2026, 11, 22), 3);
+        expect(days).toEqual([new Date(2026, 11, 22), new Date(2026, 11, 23), new Date(2027, 0, 12)]);
     });
 });

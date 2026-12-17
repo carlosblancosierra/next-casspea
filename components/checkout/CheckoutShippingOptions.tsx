@@ -59,9 +59,11 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
     const [neededBy, setNeededBy] = useState<Date | null>(null);
     const [timing, setTiming] = useState<'asap' | 'by_date' | null>(null);
     const [showDispatchPicker, setShowDispatchPicker] = useState(false);
-    // For the Christmas notes on Tracked 48 / 24. Null until hydrated, so the
-    // notes only appear on the client; a minute is precise enough for them.
+    // For the Christmas notes, and the clock for posting and collection days,
+    // so ?xmasNow= shows those as they will be. Null until hydrated (the real
+    // clock is used until then); a minute is precise enough for them.
     const christmasNow = useChristmasNow(60_000);
+    const clockNow = christmasNow ?? undefined;
     const pickupOptionId = shippingCompanies
         ?.flatMap(company => company.shipping_options)
         .find(isStorePickup)?.id;
@@ -181,7 +183,7 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
         }
     };
 
-    const earliestDispatch = getEarliestDispatch();
+    const earliestDispatch = getEarliestDispatch(clockNow);
 
     // Previously this always measured from today, so a customer who asked us to
     // hold the order until the 20th was still shown "ships tomorrow" and an
@@ -583,11 +585,21 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                         and there is only one option behind it. Show what they get
                         instead of asking them to tick a list of one. */}
                     {deliveryType === 'pickup' && pickupOption && (
-                        <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
-                            <p className="text-sm font-semibold text-primary-text dark:text-primary-text-light">
-                                Pick up at 104 Bedford Hill, London, SW12 9HR
-                            </p>
-                            {renderShippingPrice(pickupOption)}
+                        <div className={`p-4 border border-gray-200 dark:border-gray-700 rounded-lg ${pickupOption.disabled ? 'opacity-50' : ''}`}>
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm font-semibold text-primary-text dark:text-primary-text-light">
+                                    Pick up at 104 Bedford Hill, London, SW12 9HR
+                                </p>
+                                {renderShippingPrice(pickupOption)}
+                            </div>
+                            {/* Closed, such as after the last collection before
+                                Christmas: say why, instead of a picker that
+                                leads nowhere. */}
+                            {pickupOption.disabled && (
+                                <p className="mt-1 text-red-600 dark:text-red-400 text-sm">
+                                    {pickupOption.disabled_reason}
+                                </p>
+                            )}
                         </div>
                     )}
 
@@ -596,8 +608,9 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                             {allShippingOptions.map((option) => {
                                 const isOptionDisabled = option.disabled;
                                 const plan = planFor(option);
-                                // Still on sale after its Christmas cutoff; the
-                                // customer is told, not stopped.
+                                // "Order by … for Christmas delivery" until its
+                                // last order time. After it, the API sends the
+                                // option disabled with the reason instead.
                                 const christmasNote = christmasNow
                                     ? getChristmasDeliveryNote(option, christmasNow)
                                     : null;
@@ -650,11 +663,8 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                                                         </p>
 
                                                         {christmasNote && (
-                                                            <p className={`mt-1 text-sm font-medium ${christmasNote.tone === 'late'
-                                                                ? 'text-red-600 dark:text-red-400'
-                                                                : 'text-primary dark:text-primary-light'}`}
-                                                            >
-                                                                {christmasNote.text}
+                                                            <p className="mt-1 text-sm font-medium text-primary dark:text-primary-light">
+                                                                {christmasNote}
                                                             </p>
                                                         )}
 
@@ -714,9 +724,9 @@ const CheckoutShippingOptions: React.FC<CheckoutShippingOptionsProps> = ({
                         </div>
                     )}
 
-                    {deliveryType === 'pickup' && pickupOption && (
+                    {deliveryType === 'pickup' && pickupOption && !pickupOption.disabled && (
                         <div className="mt-6">
-                            <CheckoutStorePickUp onChange={(val) => {
+                            <CheckoutStorePickUp now={clockNow} onChange={(val) => {
                                 setStorePickup(val);
                             }} />
                         </div>

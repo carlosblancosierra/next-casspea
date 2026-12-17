@@ -1,53 +1,89 @@
 /**
- * Christmas 2026 delivery deadlines, in one place.
+ * Christmas 2026: last order times, the break, and what the shop says.
  *
- * The countdown (announcement bar, product page, cart) and the notes on the
- * checkout's delivery options all read from here, so they cannot disagree.
+ * The countdown (announcement bar, product page, cart) and the checkout's
+ * notes all read from here, so they cannot disagree.
  *
- * These are the last order times for delivery BEFORE Christmas, not the end
- * of the services: Tracked 48 and Tracked 24 stay on sale after their cutoff,
- * and the checkout says plainly that they are no longer expected to arrive in
- * time. Nothing here hides or blocks an option.
+ * Each service closes at its last order time. The backend does the closing:
+ * from then on the option comes back from the API as disabled, with the
+ * reason, and the API refuses it. These times are a copy for the countdown,
+ * kept in step with casspea-v2's shipping/migrations/0013: change both.
  *
- * London is on GMT (UTC+0) in December, so the "Z" times below are London
- * times.
+ * London is on GMT (UTC+0) in December and January, so the "Z" times below
+ * are London times.
  *
  * Phases:
- *   before TRACKED_48_CUTOFF            → 'tracked48' (both services in time)
- *   TRACKED_48_CUTOFF – TRACKED_24_CUTOFF → 'tracked24' (only Tracked 24)
- *   TRACKED_24_CUTOFF – COUNTDOWN_END     → 'closed'
- *   from COUNTDOWN_END (28 Dec 00:00)     → null: nothing is shown, and the
- *                                           announcement bar goes back to its
- *                                           usual copy.
+ *   before TRACKED_48_CUTOFF                 → 'tracked48'
+ *   TRACKED_48_CUTOFF – TRACKED_24_CUTOFF    → 'tracked24'
+ *   TRACKED_24_CUTOFF – SPECIAL_DELIVERY_CUTOFF → 'special'
+ *   SPECIAL_DELIVERY_CUTOFF – PICKUP_ORDER_CUTOFF → 'pickup' (collection only)
+ *   PICKUP_ORDER_CUTOFF – ORDERS_REOPEN      → 'closed' (nothing can be ordered)
+ *   ORDERS_REOPEN – DISPATCH_RESUMES         → 'reopened' (posted on 12 Jan)
+ *   from DISPATCH_RESUMES                    → null: nothing is shown, and the
+ *                                              announcement bar goes back to
+ *                                              its usual copy.
  */
 
-/** Last order for Christmas delivery with Tracked 48: Friday 18 Dec, 13:00 London. */
+/** Tracked 48 closes: Friday 18 Dec, 13:00 London. */
 export const TRACKED_48_CUTOFF = new Date('2026-12-18T13:00:00Z');
 export const TRACKED_48_LABEL = 'Fri 18 Dec, 1pm';
 
-/** Last order for Christmas delivery with Tracked 24: Monday 21 Dec, 13:00 London. */
+/** Tracked 24 closes: Monday 21 Dec, 13:00 London. */
 export const TRACKED_24_CUTOFF = new Date('2026-12-21T13:00:00Z');
 export const TRACKED_24_LABEL = 'Mon 21 Dec, 1pm';
 
-/** The countdown is shown up to the end of 27 December, then disappears. */
-export const COUNTDOWN_END = new Date('2026-12-28T00:00:00Z');
+/** Special Delivery closes: Tuesday 22 Dec, 13:00 London. */
+export const SPECIAL_DELIVERY_CUTOFF = new Date('2026-12-22T13:00:00Z');
+export const SPECIAL_DELIVERY_LABEL = 'Tue 22 Dec, 1pm';
 
-export type ChristmasPhase = 'tracked48' | 'tracked24' | 'closed';
+/** The last collection before Christmas: Wednesday 23 Dec, 14:00 London. */
+export const LAST_COLLECTION = new Date('2026-12-23T14:00:00Z');
+export const LAST_COLLECTION_LABEL = 'Wed 23 Dec, 2pm';
+
+/**
+ * The last order for collection on the 23rd. Same-day collection needs the
+ * order before noon (CheckoutStorePickUp), so this is 12pm on the day.
+ */
+export const PICKUP_ORDER_CUTOFF = new Date('2026-12-23T12:00:00Z');
+export const PICKUP_ORDER_LABEL = 'Wed 23 Dec, 12pm';
+
+/** Every option opens again: Sunday 27 Dec, 00:00 London. */
+export const ORDERS_REOPEN = new Date('2026-12-27T00:00:00Z');
+export const ORDERS_REOPEN_LABEL = 'Sun 27 Dec';
+
+/**
+ * Posting starts again: Tuesday 12 Jan. Orders taken from ORDERS_REOPEN are
+ * posted, or ready to collect, from this day. The days in between are not
+ * shipping days (utils/shippingDays.ts).
+ */
+export const DISPATCH_RESUMES = new Date('2027-01-12T00:00:00Z');
+export const DISPATCH_RESUMES_LABEL = 'Tue 12 Jan';
+
+export type ChristmasPhase = 'tracked48' | 'tracked24' | 'special' | 'pickup' | 'closed' | 'reopened';
+
+const PHASE_ENDS: [ChristmasPhase, Date][] = [
+    ['tracked48', TRACKED_48_CUTOFF],
+    ['tracked24', TRACKED_24_CUTOFF],
+    ['special', SPECIAL_DELIVERY_CUTOFF],
+    ['pickup', PICKUP_ORDER_CUTOFF],
+    ['closed', ORDERS_REOPEN],
+    ['reopened', DISPATCH_RESUMES],
+];
 
 /** The phase at `now`, or null once the Christmas period is over. */
 export function getChristmasPhase(now: Date): ChristmasPhase | null {
     const t = now.getTime();
     if (Number.isNaN(t)) return null;
-    if (t < TRACKED_48_CUTOFF.getTime()) return 'tracked48';
-    if (t < TRACKED_24_CUTOFF.getTime()) return 'tracked24';
-    if (t < COUNTDOWN_END.getTime()) return 'closed';
-    return null;
+    const found = PHASE_ENDS.find(([, end]) => t < end.getTime());
+    return found ? found[0] : null;
 }
 
-/** What the countdown counts down to in each phase; nothing once it is closed. */
+/** What the countdown counts down to in each phase; nothing while closed. */
 export function getPhaseDeadline(phase: ChristmasPhase): Date | null {
     if (phase === 'tracked48') return TRACKED_48_CUTOFF;
     if (phase === 'tracked24') return TRACKED_24_CUTOFF;
+    if (phase === 'special') return SPECIAL_DELIVERY_CUTOFF;
+    if (phase === 'pickup') return PICKUP_ORDER_CUTOFF;
     return null;
 }
 
@@ -66,8 +102,9 @@ export function getTimeLeft(deadline: Date, now: Date): TimeLeft | null {
 
 /**
  * `?xmasNow=2026-12-19T10:00:00Z` pretends it is that time, to check each
- * phase before it happens. Only the display changes: prices, options and
- * what the API accepts are untouched.
+ * phase before it happens. Only the display changes: the countdown, the
+ * checkout's notes, posting days and collection days. Prices, which options
+ * are open and what the API accepts are the server's, on the real clock.
  */
 export const XMAS_NOW_PARAM = 'xmasNow';
 
@@ -78,57 +115,44 @@ export function parseXmasNow(value: string | null | undefined): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export type ChristmasService = 'tracked48' | 'tracked24';
+export type ChristmasService = 'tracked48' | 'tracked24' | 'special';
 
 /**
- * Which Christmas deadline a shipping option falls under, by its name.
+ * Which last order time a shipping option falls under, by its name.
  *
- * Matched on the name ("Tracked 48®", "Tracked 24®") because nothing else
- * tells the two apart: Tracked 24 and Special Delivery share the same
- * delivery_speed, and row ids differ between environments. Special Delivery
- * and collection get no Christmas note.
+ * Matched on the name ("Tracked 48®", "Tracked 24®", "Special Delivery")
+ * because nothing else tells them apart: Tracked 24 and Special Delivery
+ * share a delivery_speed, and row ids differ between environments. The
+ * backend's migration matches the same way.
  */
 export function getChristmasService(option: { name?: string | null }): ChristmasService | null {
     const name = option.name ?? '';
     if (/tracked\s*48/i.test(name)) return 'tracked48';
     if (/tracked\s*24/i.test(name)) return 'tracked24';
+    if (/special\s*delivery/i.test(name)) return 'special';
     return null;
 }
 
-export type ChristmasNote = {
-    /** 'onTime': ordering now still makes Christmas. 'late': it does not. */
-    tone: 'onTime' | 'late';
-    text: string;
+const SERVICE_CUTOFF: Record<ChristmasService, [Date, string]> = {
+    tracked48: [TRACKED_48_CUTOFF, TRACKED_48_LABEL],
+    tracked24: [TRACKED_24_CUTOFF, TRACKED_24_LABEL],
+    special: [SPECIAL_DELIVERY_CUTOFF, SPECIAL_DELIVERY_LABEL],
 };
 
-/** What the checkout says about one delivery option at `now`, or null. */
-export function getChristmasDeliveryNote(
-    option: { name?: string | null },
-    now: Date,
-): ChristmasNote | null {
+/**
+ * The checkout's note on one delivery option at `now`: "Order by … for
+ * Christmas delivery." while its last order time is still ahead, else null.
+ * Once it has passed the option comes back disabled, with the backend's
+ * reason, so there is nothing to add.
+ */
+export function getChristmasDeliveryNote(option: { name?: string | null }, now: Date): string | null {
     const service = getChristmasService(option);
-    const phase = getChristmasPhase(now);
-    if (!service || !phase) return null;
+    if (!service || !getChristmasPhase(now)) return null;
+    const [cutoff, label] = SERVICE_CUTOFF[service];
+    return now.getTime() < cutoff.getTime() ? `Order by ${label} for Christmas delivery.` : null;
+}
 
-    const cutoff = service === 'tracked48' ? TRACKED_48_CUTOFF : TRACKED_24_CUTOFF;
-    const label = service === 'tracked48' ? TRACKED_48_LABEL : TRACKED_24_LABEL;
-    const serviceName = service === 'tracked48' ? 'Tracked 48' : 'Tracked 24';
-
-    if (now.getTime() < cutoff.getTime()) {
-        return { tone: 'onTime', text: `Order by ${label} for Christmas delivery.` };
-    }
-
-    // Tracked 48 has missed it but Tracked 24 has not: point at the one
-    // that still works rather than only saying no.
-    if (service === 'tracked48' && phase === 'tracked24') {
-        return {
-            tone: 'late',
-            text: `Not expected to arrive before Christmas: the last order time for ${serviceName} was ${label}. Choose Tracked 24 by ${TRACKED_24_LABEL} for Christmas delivery.`,
-        };
-    }
-
-    return {
-        tone: 'late',
-        text: `Not expected to arrive before Christmas: the last order time for ${serviceName} was ${label}.`,
-    };
+/** True while orders are taken but held for posting on DISPATCH_RESUMES. */
+export function isHeldForJanuary(now: Date): boolean {
+    return getChristmasPhase(now) === 'reopened';
 }

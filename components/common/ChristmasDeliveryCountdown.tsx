@@ -3,9 +3,14 @@
 import { GiftIcon } from '@heroicons/react/20/solid';
 import { useChristmasNow } from '@/hooks/useChristmasNow';
 import {
+    DISPATCH_RESUMES_LABEL,
     getChristmasPhase,
     getPhaseDeadline,
     getTimeLeft,
+    LAST_COLLECTION_LABEL,
+    ORDERS_REOPEN_LABEL,
+    PICKUP_ORDER_LABEL,
+    SPECIAL_DELIVERY_LABEL,
     TRACKED_24_LABEL,
     TRACKED_48_LABEL,
     type ChristmasPhase,
@@ -39,29 +44,57 @@ const BAR_COPY: Record<ChristmasPhase, Copy> = {
         extra: `Tracked 24 until ${TRACKED_24_LABEL}`,
     },
     tracked24: {
-        title: 'Last chance for Christmas delivery:',
+        title: 'Christmas delivery:',
         body: `order by ${TRACKED_24_LABEL} with Tracked 24`,
+        extra: `Special Delivery until ${SPECIAL_DELIVERY_LABEL}`,
+    },
+    special: {
+        title: 'Last chance for Christmas delivery:',
+        body: `order by ${SPECIAL_DELIVERY_LABEL} with Special Delivery`,
+        extra: `Or collect in store until ${LAST_COLLECTION_LABEL}`,
+    },
+    pickup: {
+        title: 'Collect in store before Christmas:',
+        body: `order by ${PICKUP_ORDER_LABEL}, collect by 2pm`,
     },
     closed: {
-        title: 'Christmas delivery has closed.',
-        body: 'You can still order, but it may arrive after Christmas.',
+        title: 'We are closed for Christmas.',
+        body: `You can order again from ${ORDERS_REOPEN_LABEL}. We post those orders from ${DISPATCH_RESUMES_LABEL}.`,
+    },
+    reopened: {
+        title: 'Christmas break:',
+        body: `orders placed now are posted on ${DISPATCH_RESUMES_LABEL}.`,
     },
 };
 
 const INLINE_COPY: Record<ChristmasPhase, Copy> = {
     tracked48: {
         title: 'Order now for Christmas delivery',
-        body: `Tracked 48: order by ${TRACKED_48_LABEL}. Tracked 24: order by ${TRACKED_24_LABEL}.`,
+        body: `Tracked 48: order by ${TRACKED_48_LABEL}. Tracked 24: by ${TRACKED_24_LABEL}. Special Delivery: by ${SPECIAL_DELIVERY_LABEL}.`,
         timerLabel: 'Tracked 48 closes in',
     },
     tracked24: {
-        title: 'Last chance for Christmas delivery',
-        body: `Order by ${TRACKED_24_LABEL} with Tracked 24. Tracked 48 is no longer expected to arrive before Christmas.`,
+        title: 'Order now for Christmas delivery',
+        body: `Tracked 24: order by ${TRACKED_24_LABEL}. Special Delivery: by ${SPECIAL_DELIVERY_LABEL}.`,
         timerLabel: 'Tracked 24 closes in',
     },
+    special: {
+        title: 'Last chance for Christmas delivery',
+        body: `Order by ${SPECIAL_DELIVERY_LABEL} with Special Delivery. Or collect from our shop until ${LAST_COLLECTION_LABEL}.`,
+        timerLabel: 'Special Delivery closes in',
+    },
+    pickup: {
+        title: 'Collect in store before Christmas',
+        body: `Delivery before Christmas has closed. Order by ${PICKUP_ORDER_LABEL} and collect from our shop by 2pm.`,
+        timerLabel: 'Collection orders close in',
+    },
     closed: {
-        title: 'Christmas delivery has closed',
-        body: 'You can still order, but Tracked 24 and Tracked 48 orders are no longer expected to arrive before Christmas.',
+        title: 'We are closed for Christmas',
+        body: `You can order again from ${ORDERS_REOPEN_LABEL}. We post those orders from ${DISPATCH_RESUMES_LABEL}.`,
+    },
+    reopened: {
+        title: `Posted on ${DISPATCH_RESUMES_LABEL}`,
+        body: `We are on our Christmas break. Orders placed now are posted, or ready to collect, from ${DISPATCH_RESUMES_LABEL}.`,
     },
 };
 
@@ -75,9 +108,9 @@ function formatCompact(timeLeft: TimeLeft | null): string {
 }
 
 /**
- * Christmas delivery deadlines with a live countdown, by phase:
- * Tracked 48 → Tracked 24 → closed, then nothing after 27 December.
- * The dates live in utils/christmasDelivery.ts.
+ * Christmas last order times with a live countdown, by phase: Tracked 48 →
+ * Tracked 24 → Special Delivery → collection only → closed → posted on
+ * 12 Jan, then nothing. The dates live in utils/christmasDelivery.ts.
  *
  * Returns null once the period is over, so it can stay in the code. The time
  * left is only drawn after hydration (see useChristmasNow), so the server
