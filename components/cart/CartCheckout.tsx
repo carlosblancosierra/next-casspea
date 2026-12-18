@@ -11,6 +11,7 @@ import { formatCurrency } from '@/utils/currency';
 import { useUpdateSessionMutation, useGetSessionQuery } from '@/redux/features/checkout/checkoutApiSlice';
 import { useStoreStatus } from '@/hooks/useStoreStatus';
 import Button from '@/components/common/Button';
+import ChristmasDeliveryCountdown from '@/components/common/ChristmasDeliveryCountdown';
 
 export default function CartCheckout() {
 
@@ -298,6 +299,8 @@ export default function CartCheckout() {
                             </>
                         )}
                     </Button>
+
+                    {!storeClosed && <ChristmasDeliveryCountdown variant="inline" />}
 
                     {error && (
                         <div className="flex items-start bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-3">

@@ -7,6 +7,9 @@ import { usePathname } from 'next/navigation';
 import { ADVENT_PATH, COPY as ADVENT_COPY } from '@/components/advent/content';
 import { getActivePromo } from '@/components/blackfriday/campaign';
 import PromoAnnouncement from '@/components/blackfriday/PromoAnnouncement';
+import ChristmasDeliveryCountdown from '@/components/common/ChristmasDeliveryCountdown';
+import { useChristmasPhase } from '@/hooks/useChristmasNow';
+import type { ChristmasPhase } from '@/utils/christmasDelivery';
 
 // Constants
 const HIDDEN_PATHS = ['/blog', '/landing/gold'];
@@ -16,7 +19,16 @@ type AnnouncementLink = {
   text: string;
 };
 
-export default function AnnouncementBar() {
+type AnnouncementBarProps = {
+  /**
+   * The Christmas delivery phase as the server saw it, so the first render
+   * (server and hydration) already shows the countdown rather than the usual
+   * copy. The visitor's clock takes over after hydration.
+   */
+  christmasPhase?: ChristmasPhase | null;
+};
+
+export default function AnnouncementBar({ christmasPhase = null }: AnnouncementBarProps) {
   const [isVisible, setIsVisible] = useState(true);
   const [copiedCode, setCopiedCode] = useState(false);
   const pathname = usePathname();
@@ -26,6 +38,10 @@ export default function AnnouncementBar() {
   useEffect(() => {
     setPromo(getActivePromo());
   }, []);
+  // While Christmas delivery is on (until the end of 27 December) the
+  // countdown takes the place of the usual copy; once it is over this is
+  // null and the free-delivery / subscribe bar comes back by itself.
+  const xmasPhase = useChristmasPhase(christmasPhase);
   
   // Early return if on excluded paths
   if (HIDDEN_PATHS.some(path => pathname?.startsWith(path))) return null;
@@ -65,7 +81,9 @@ export default function AnnouncementBar() {
   return (
     <div className="relative isolate overflow-hidden px-6 py-2.5 sm:px-3.5 bg-primary">
       <div className="flex flex-col md:flex-row items-center justify-between gap-y-2 md:gap-x-6 max-w-screen-2xl mx-auto text-primary-text-light">
-        {promo ? <PromoAnnouncement promo={promo} /> : (
+        {promo ? <PromoAnnouncement promo={promo} /> : xmasPhase ? (
+          <ChristmasDeliveryCountdown variant="bar" initialPhase={xmasPhase} />
+        ) : (
         <div className="flex flex-col md:flex-row flex-1 justify-center items-center gap-y-2 md:gap-x-8 w-full">
           <p className="text-sm leading-6 w-full md:w-auto text-center text-primary-text-light">
             Free delivery on orders over £56

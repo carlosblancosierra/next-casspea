@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { addDays, format, isSameDay } from 'date-fns';
 import { enGB } from 'date-fns/locale';
-import { getLondonNow, getNextShippingDays } from '@/utils/shippingDays';
+import { CHRISTMAS_BREAK_END, getLondonNow, getNextShippingDays } from '@/utils/shippingDays';
+import { LAST_COLLECTION, LAST_COLLECTION_LABEL } from '@/utils/christmasDelivery';
 
 type Slot = { start: string; end: string; value: string };
 
@@ -9,12 +10,21 @@ const SLOT_START = 10; // 10:00
 const SLOT_END = 16;   // 16:00
 const SAME_DAY_CUTOFF_HOUR = 12;
 
-function getTimeSlots() {
+// The last collection before Christmas, as a London day and hour. The backend
+// refuses a slot that ends after it (collection_slot_refusal).
+const lastCollection = getLondonNow(LAST_COLLECTION);
+
+/** The hour the last slot ends on `day`: 2pm on the last collection day. */
+function closingHour(day: Date) {
+  return isSameDay(day, lastCollection.date) ? lastCollection.hour : SLOT_END;
+}
+
+function getTimeSlots(day: Date) {
   // Whole hours, not half-hour windows. Collection is a person walking into a
   // shop, not a delivery slot — the extra precision doubled the number of
   // chips to scan and asked for a decision nobody has an opinion about.
   const slots: Slot[] = [];
-  for (let h = SLOT_START; h < SLOT_END; h++) {
+  for (let h = SLOT_START; h < closingHour(day); h++) {
     slots.push({
       start: `${String(h).padStart(2, '0')}:00`,
       end: `${String(h + 1).padStart(2, '0')}:00`,
@@ -26,10 +36,17 @@ function getTimeSlots() {
 
 type CheckoutStorePickUpProps = {
   onChange?: (val: { date: Date; slot: Slot } | null) => void;
+  /** The clock to use; the real one when left out (see useChristmasNow). */
+  now?: Date;
 };
 
-const CheckoutStorePickUp: React.FC<CheckoutStorePickUpProps> = ({ onChange }) => {
-  const { date: londonToday, hour: londonHour } = useMemo(() => getLondonNow(), []);
+const CheckoutStorePickUp: React.FC<CheckoutStorePickUpProps> = ({ onChange, now }) => {
+  // To the minute, so a clock that ticks does not rebuild the days each second.
+  const nowMinute = now ? Math.floor(now.getTime() / 60_000) : null;
+  const { date: londonToday, hour: londonHour } = useMemo(
+    () => getLondonNow(nowMinute === null ? undefined : new Date(nowMinute * 60_000)),
+    [nowMinute],
+  );
   const isBeforeCutoff = londonHour < SAME_DAY_CUTOFF_HOUR;
 
   // Same-day collection only while there is still time to make the order up.
@@ -42,7 +59,11 @@ const CheckoutStorePickUp: React.FC<CheckoutStorePickUpProps> = ({ onChange }) =
   const isToday = selectedDate ? isSameDay(selectedDate, londonToday) : false;
   const isSameDayPickup = isToday && isBeforeCutoff;
 
-  const slots = useMemo(() => (selectedDate ? getTimeSlots() : []), [selectedDate]);
+  const slots = useMemo(() => (selectedDate ? getTimeSlots(selectedDate) : []), [selectedDate]);
+  const isLastCollectionDay = selectedDate ? isSameDay(selectedDate, lastCollection.date) : false;
+  // The break is skipped in the days above; say why the dates jump.
+  const daysJumpTheBreak = londonToday < CHRISTMAS_BREAK_END
+    && availableDays.some(day => day >= CHRISTMAS_BREAK_END);
 
   /**
    * Same-day orders still have to be made up, so only the closing slot is
@@ -119,6 +140,7 @@ const CheckoutStorePickUp: React.FC<CheckoutStorePickUpProps> = ({ onChange }) =
         </div>
         <p className="text-xs text-primary-text/70 dark:text-primary-text-light/70">
           Weekdays only.
+          {daysJumpTheBreak && ' Closed for Christmas from 24 Dec to 11 Jan.'}
         </p>
       </div>
 
@@ -165,6 +187,11 @@ const CheckoutStorePickUp: React.FC<CheckoutStorePickUpProps> = ({ onChange }) =
               );
             })}
           </div>
+          {isLastCollectionDay && (
+            <p className="text-xs text-primary-text/70 dark:text-primary-text-light/70">
+              Last collection before Christmas: {LAST_COLLECTION_LABEL}.
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -573,3 +573,75 @@ describe('a product posted on a fixed day', () => {
         expect(screen.getByText('When do you need it?')).toBeInTheDocument();
     });
 });
+
+describe('CheckoutShippingOptions at Christmas', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        window.sessionStorage.clear();
+        mockUseGetCartQuery.mockReturnValue({ data: makeCart(), isLoading: false, error: undefined });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    const showOptions = async (now: string) => {
+        jest.useFakeTimers().setSystemTime(new Date(now));
+        const user = setupUser();
+        renderOptions();
+        await answerAsap(user);
+    };
+
+    it('before Friday 1pm, gives each service its last order time', async () => {
+        await showOptions('2026-12-17T16:00:00Z');
+        expect(paragraph(/^Order by Fri 18 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+        expect(paragraph(/^Order by Mon 21 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+        expect(paragraph(/^Order by Tue 22 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+    });
+
+    it('shows a closed option as the API sends it: disabled, with the reason', async () => {
+        const reason = 'Not available now. The last order time was Fri 18 Dec, 1pm. You can order it again from Sun 27 Dec.';
+        const closed = companies.map(company => ({
+            ...company,
+            shipping_options: company.shipping_options.map(option => option.name === 'Tracked 48'
+                ? { ...option, disabled: true, disabled_reason: reason }
+                : option),
+        }));
+        jest.useFakeTimers().setSystemTime(new Date('2026-12-19T10:00:00Z'));
+        const user = setupUser();
+        renderOptions({ shippingCompanies: closed });
+        await answerAsap(user);
+        expect(screen.getByRole('radio', { name: /Tracked 48/ })).toBeDisabled();
+        expect(paragraph(/^Not available now\. The last order time was Fri 18 Dec, 1pm/)).toBeInTheDocument();
+        expect(paragraphs(/^Order by Fri 18 Dec/)).toHaveLength(0);
+        expect(paragraph(/^Order by Mon 21 Dec, 1pm for Christmas delivery\.$/)).toBeInTheDocument();
+    });
+
+    it('says why collection is closed instead of offering days to collect', async () => {
+        const reason = 'Not available now. The last collection was Wed 23 Dec, 2pm. You can order it again from Sun 27 Dec.';
+        const closed = companies.map(company => ({
+            ...company,
+            shipping_options: company.shipping_options.map(option => option.delivery_speed === 'PICKUP'
+                ? { ...option, disabled: true, disabled_reason: reason }
+                : option),
+        }));
+        jest.useFakeTimers().setSystemTime(new Date('2026-12-24T10:00:00Z'));
+        const user = setupUser();
+        const onShippingOptionChange = jest.fn().mockResolvedValue(undefined);
+        renderOptions({ shippingCompanies: closed, onShippingOptionChange });
+        await user.click(screen.getByRole('radio', { name: 'Collect in store' }));
+        expect(paragraph(/^Not available now\. The last collection was Wed 23 Dec, 2pm/)).toBeInTheDocument();
+        expect(screen.queryByText('Pick a day')).not.toBeInTheDocument();
+        expect(onShippingOptionChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('after reopening, posts on Tue 12 Jan and estimates arrival from then', async () => {
+        await showOptions('2026-12-28T10:00:00Z');
+        expect(paragraphs(/^Posting Tue 12 Jan$/).length).toBeGreaterThan(0);
+        expect(paragraphs(/Christmas delivery\.$/)).toHaveLength(0);
+    });
+
+    it('says nothing about Christmas once posting has started again', async () => {
+        await showOptions('2027-01-13T10:00:00Z');
+        expect(paragraphs(/Christmas/)).toHaveLength(0);
+    });
+});

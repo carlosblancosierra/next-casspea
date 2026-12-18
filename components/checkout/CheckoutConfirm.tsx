@@ -23,6 +23,8 @@ import { formatCurrency } from '@/utils/currency';
 import { isStorePickup } from './constants';
 import { track, rememberPendingPurchase, toAnalyticsItem, toAmount, CURRENCY } from '@/utils/analytics';
 import { buttonClasses } from '@/components/common/Button';
+import { DISPATCH_RESUMES_LABEL, isHeldForJanuary } from '@/utils/christmasDelivery';
+import { useChristmasNow } from '@/hooks/useChristmasNow';
 
 const CheckoutConfirm = () => {
     const [isProcessing, setIsProcessing] = useState(false);
@@ -55,6 +57,9 @@ const CheckoutConfirm = () => {
     const [createStripeSession] = useCreateStripeCheckoutSessionMutation();
     const [updateShippingOption] = useUpdateShippingOptionMutation();
     const [updateCart] = useUpdateCartMutation();
+    // Said again next to the pay button: during the Christmas break an order
+    // paid for now waits until posting starts again.
+    const christmasNow = useChristmasNow(60_000);
 
     // Leaving for Stripe is a full navigation, so coming back through the
     // browser's back/forward cache restores this component with isProcessing
@@ -193,6 +198,7 @@ const CheckoutConfirm = () => {
     const selectedOption = shippingCompanies
         ?.flatMap(company => company.shipping_options)
         .find(option => option.id === selectedShippingOption);
+    const heldForJanuary = Boolean(selectedOption && christmasNow && isHeldForJanuary(christmasNow));
     const totalWithShipping = cart && selectedOption
         ? parseFloat(cart.discounted_total) + parseFloat(selectedOption.price)
         : undefined;
@@ -247,6 +253,16 @@ const CheckoutConfirm = () => {
                                 {formatCurrency(totalWithShipping)}
                             </dd>
                         </dl>
+                    )}
+
+                    {heldForJanuary && selectedOption && (
+                        <div className="rounded-md border border-amber-200 dark:border-amber-700 p-4 bg-amber-50 dark:bg-amber-900/20">
+                            <p className="text-sm text-amber-800 dark:text-amber-200">
+                                {isStorePickup(selectedOption)
+                                    ? <>We are on our Christmas break. Collections start again on <strong>{DISPATCH_RESUMES_LABEL}</strong>.</>
+                                    : <>We are on our Christmas break. We post your order on <strong>{DISPATCH_RESUMES_LABEL}</strong>.</>}
+                            </p>
+                        </div>
                     )}
 
                     {/* Not pinned. A sticky bar covers content on small screens

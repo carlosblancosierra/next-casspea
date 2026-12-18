@@ -107,4 +107,42 @@ describe('CheckoutStorePickUp', () => {
             expect(screen.getByRole('button', { name: '15:00' })).toBeInTheDocument();
         });
     });
+
+    describe('at Christmas', () => {
+        // Tuesday 22 December 2026, 15:00 London.
+        useFakeNow('2026-12-22T15:00:00Z');
+
+        it('ends the last day before the break at the 2pm last collection', async () => {
+            const user = setupUser();
+            const onChange = jest.fn();
+            render(<CheckoutStorePickUp onChange={onChange} />);
+
+            await user.click(screen.getByRole('button', { name: /Tomorrow/ }));
+
+            expect(screen.getByRole('button', { name: '13:00' })).toBeEnabled();
+            expect(screen.queryByRole('button', { name: '14:00' })).not.toBeInTheDocument();
+            expect(screen.getByText('Last collection before Christmas: Wed 23 Dec, 2pm.')).toBeInTheDocument();
+
+            await user.click(screen.getByRole('button', { name: '13:00' }));
+            expect(onChange).toHaveBeenLastCalledWith({
+                date: new Date(2026, 11, 23),
+                slot: { start: '13:00', end: '14:00', value: '13:00-14:00' },
+            });
+        });
+
+        it('skips the break and says why the dates jump to 12 January', () => {
+            render(<CheckoutStorePickUp />);
+
+            const days = screen.getAllByRole('button').map(button => button.textContent);
+            expect(days.slice(0, 2)).toEqual(['Tomorrow23 Dec', 'Tue12 Jan']);
+            expect(screen.getByText(/Closed for Christmas from 24 Dec to 11 Jan\./)).toBeInTheDocument();
+        });
+
+        it('follows the clock it is given, such as ?xmasNow', () => {
+            render(<CheckoutStorePickUp now={new Date('2026-12-28T10:00:00Z')} />);
+
+            const days = screen.getAllByRole('button').map(button => button.textContent);
+            expect(days[0]).toBe('Tue12 Jan');
+        });
+    });
 });
