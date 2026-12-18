@@ -29,36 +29,47 @@ describe('ChristmasDeliveryCountdown', () => {
         jest.useFakeTimers();
     });
 
-    it('counts down to Tracked 48 before Friday 1pm', () => {
-        setUrl('?xmasNow=2026-12-17T16:00:00Z');
+    it('counts down to the end of shipping and names Tracked 24 while it is open', () => {
+        setUrl('?xmasNow=2026-12-18T10:00:00Z');
         render(<ChristmasDeliveryCountdown variant="inline" />);
-        expect(screen.getByText('Order now for Christmas delivery')).toBeInTheDocument();
-        expect(screen.getByText(/Tracked 48: order by Fri 18 Dec, 1pm/)).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('21hrs');
+        expect(screen.getByText('Order now for Christmas')).toBeInTheDocument();
+        expect(screen.getByText(
+            'Tracked 24 until Mon 21 Dec, 1pm. Special Delivery until Tue 22 Dec, 1pm. Then collect in store until Wed 23 Dec, 2pm.',
+        )).toBeInTheDocument();
+        expect(screen.getByText('Christmas shipping ends in')).toBeInTheDocument();
+        expect(screen.getByRole('timer')).toHaveTextContent('4days03hrs');
     });
 
-    it('moves to Tracked 24 after Friday 1pm', () => {
+    it('drops Tracked 24 once it has closed', () => {
+        setUrl('?xmasNow=2026-12-22T10:00:00Z');
+        render(<ChristmasDeliveryCountdown variant="inline" />);
+        expect(screen.getByText(
+            'Special Delivery until Tue 22 Dec, 1pm. Then collect in store until Wed 23 Dec, 2pm.',
+        )).toBeInTheDocument();
+    });
+
+    it('puts the time right after "Christmas shipping ends in" in the bar', () => {
         setUrl('?xmasNow=2026-12-19T10:00:00Z');
         render(<ChristmasDeliveryCountdown variant="bar" />);
-        expect(screen.getByText('Christmas delivery:')).toBeInTheDocument();
-        expect(screen.getByText(/order by Mon 21 Dec, 1pm with Tracked 24/)).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('2d 03h 00m');
+        expect(screen.getByText('Christmas shipping ends in')).toBeInTheDocument();
+        expect(screen.getByRole('timer')).toHaveTextContent(/^3d 03h 00m 00s$/);
+        expect(screen.getByText('Then collect in store until Wed 23 Dec, 2pm')).toBeInTheDocument();
     });
 
-    it('moves to Special Delivery after Monday 1pm', () => {
-        setUrl('?xmasNow=2026-12-22T10:00:00Z');
+    it('counts down to the store closing once shipping has ended', () => {
+        setUrl('?xmasNow=2026-12-22T15:00:00Z');
         render(<ChristmasDeliveryCountdown variant="bar" />);
-        expect(screen.getByText('Last chance for Christmas delivery:')).toBeInTheDocument();
-        expect(screen.getByText(/order by Tue 22 Dec, 1pm with Special Delivery/)).toBeInTheDocument();
-        expect(screen.getByText('Or collect in store until Wed 23 Dec, 2pm')).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('03h 00m 00s');
+        expect(screen.getByText('Store closing for Christmas in')).toBeInTheDocument();
+        expect(screen.getByRole('timer')).toHaveTextContent(/^21h 00m 00s$/);
+        expect(screen.getByText('Collect in store: order by 12pm on Wed 23 Dec, collect by 2pm')).toBeInTheDocument();
     });
 
-    it('offers collection only after Tuesday 1pm, until noon on the 23rd', () => {
+    it('offers collection only after shipping ends, until noon on the 23rd', () => {
         setUrl('?xmasNow=2026-12-22T15:00:00Z');
         render(<ChristmasDeliveryCountdown variant="inline" />);
         expect(screen.getByText('Collect in store before Christmas')).toBeInTheDocument();
         expect(screen.getByText(/Order by Wed 23 Dec, 12pm and collect from our shop by 2pm/)).toBeInTheDocument();
+        expect(screen.getByText('Store closing for Christmas in')).toBeInTheDocument();
         expect(screen.getByRole('timer')).toHaveTextContent('21hrs');
     });
 
@@ -104,8 +115,8 @@ describe('ChristmasDeliveryCountdown', () => {
 describe('AnnouncementBar during Christmas', () => {
     it('shows the countdown instead of the free delivery copy', () => {
         jest.useFakeTimers().setSystemTime(new Date('2026-12-19T10:00:00Z'));
-        render(<AnnouncementBar christmasPhase="tracked24" />);
-        expect(screen.getByText('Christmas delivery:')).toBeInTheDocument();
+        render(<AnnouncementBar christmasPhase="shipping" />);
+        expect(screen.getByText('Christmas shipping ends in')).toBeInTheDocument();
         expect(screen.queryByText('Free delivery on orders over £56')).not.toBeInTheDocument();
     });
 
@@ -123,8 +134,7 @@ describe('AnnouncementBar during Christmas', () => {
     });
 
     it.each([
-        '?xmasNow=2026-12-17T16:00:00Z',
-        '?xmasNow=2026-12-19T10:00:00Z',
+        '?xmasNow=2026-12-18T10:00:00Z',
         '?xmasNow=2026-12-22T10:00:00Z',
         '?xmasNow=2026-12-22T15:00:00Z',
         '?xmasNow=2026-12-24T10:00:00Z',

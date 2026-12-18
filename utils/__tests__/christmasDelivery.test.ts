@@ -31,12 +31,9 @@ describe('Christmas last order times', () => {
     });
 
     it.each([
-        ['2026-12-17T16:00:00Z', 'tracked48'],
-        ['2026-12-18T12:59:59Z', 'tracked48'],
-        ['2026-12-18T13:00:00Z', 'tracked24'],
-        ['2026-12-19T10:00:00Z', 'tracked24'],
-        ['2026-12-21T13:00:00Z', 'special'],
-        ['2026-12-22T10:00:00Z', 'special'],
+        ['2026-12-17T16:00:00Z', 'shipping'],
+        ['2026-12-21T13:00:00Z', 'shipping'],
+        ['2026-12-22T12:59:59Z', 'shipping'],
         ['2026-12-22T13:00:00Z', 'pickup'],
         ['2026-12-23T11:59:59Z', 'pickup'],
         ['2026-12-23T12:00:00Z', 'closed'],
@@ -49,15 +46,13 @@ describe('Christmas last order times', () => {
         expect(getChristmasPhase(at(iso))).toBe(phase);
     });
 
-    it('counts down to the next last order time, and to nothing while closed', () => {
-        expect(getPhaseDeadline('tracked48')).toBe(TRACKED_48_CUTOFF);
-        expect(getPhaseDeadline('tracked24')).toBe(TRACKED_24_CUTOFF);
-        expect(getPhaseDeadline('special')).toBe(SPECIAL_DELIVERY_CUTOFF);
+    it('counts down to the end of shipping, then to the store closing, then to nothing', () => {
+        expect(getPhaseDeadline('shipping')).toBe(SPECIAL_DELIVERY_CUTOFF);
         expect(getPhaseDeadline('pickup')).toBe(PICKUP_ORDER_CUTOFF);
         expect(getPhaseDeadline('closed')).toBeNull();
         expect(getPhaseDeadline('reopened')).toBeNull();
-        expect(getTimeLeft(TRACKED_48_CUTOFF, at('2026-12-17T16:00:00Z'))).toEqual({
-            days: 0, hours: 21, minutes: 0, seconds: 0,
+        expect(getTimeLeft(SPECIAL_DELIVERY_CUTOFF, at('2026-12-18T10:00:00Z'))).toEqual({
+            days: 4, hours: 3, minutes: 0, seconds: 0,
         });
         expect(getTimeLeft(TRACKED_48_CUTOFF, TRACKED_48_CUTOFF)).toBeNull();
     });

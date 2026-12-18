@@ -8,11 +8,11 @@ import {
     getPhaseDeadline,
     getTimeLeft,
     LAST_COLLECTION_LABEL,
+    LAST_SHIPPING_LABEL,
     ORDERS_REOPEN_LABEL,
     PICKUP_ORDER_LABEL,
-    SPECIAL_DELIVERY_LABEL,
+    TRACKED_24_CUTOFF,
     TRACKED_24_LABEL,
-    TRACKED_48_LABEL,
     type ChristmasPhase,
     type TimeLeft,
 } from '@/utils/christmasDelivery';
@@ -35,27 +35,17 @@ interface ChristmasDeliveryCountdownProps {
     initialPhase?: ChristmasPhase | null;
 }
 
-type Copy = { title: string; body: string; extra?: string; timerLabel?: string };
+type Copy = { title: string; body?: string; extra?: string; timerLabel?: string };
 
+// Titles of the phases with a timer end in "in": the time follows them.
 const BAR_COPY: Record<ChristmasPhase, Copy> = {
-    tracked48: {
-        title: 'Christmas delivery:',
-        body: `order by ${TRACKED_48_LABEL} with Tracked 48`,
-        extra: `Tracked 24 until ${TRACKED_24_LABEL}`,
-    },
-    tracked24: {
-        title: 'Christmas delivery:',
-        body: `order by ${TRACKED_24_LABEL} with Tracked 24`,
-        extra: `Special Delivery until ${SPECIAL_DELIVERY_LABEL}`,
-    },
-    special: {
-        title: 'Last chance for Christmas delivery:',
-        body: `order by ${SPECIAL_DELIVERY_LABEL} with Special Delivery`,
-        extra: `Or collect in store until ${LAST_COLLECTION_LABEL}`,
+    shipping: {
+        title: 'Christmas shipping ends in',
+        extra: `Then collect in store until ${LAST_COLLECTION_LABEL}`,
     },
     pickup: {
-        title: 'Collect in store before Christmas:',
-        body: `order by ${PICKUP_ORDER_LABEL}, collect by 2pm`,
+        title: 'Store closing for Christmas in',
+        extra: `Collect in store: order by 12pm on Wed 23 Dec, collect by 2pm`,
     },
     closed: {
         title: 'We are closed for Christmas.',
@@ -67,36 +57,38 @@ const BAR_COPY: Record<ChristmasPhase, Copy> = {
     },
 };
 
-const INLINE_COPY: Record<ChristmasPhase, Copy> = {
-    tracked48: {
-        title: 'Order now for Christmas delivery',
-        body: `Tracked 48: order by ${TRACKED_48_LABEL}. Tracked 24: by ${TRACKED_24_LABEL}. Special Delivery: by ${SPECIAL_DELIVERY_LABEL}.`,
-        timerLabel: 'Tracked 48 closes in',
-    },
-    tracked24: {
-        title: 'Order now for Christmas delivery',
-        body: `Tracked 24: order by ${TRACKED_24_LABEL}. Special Delivery: by ${SPECIAL_DELIVERY_LABEL}.`,
-        timerLabel: 'Tracked 24 closes in',
-    },
-    special: {
-        title: 'Last chance for Christmas delivery',
-        body: `Order by ${SPECIAL_DELIVERY_LABEL} with Special Delivery. Or collect from our shop until ${LAST_COLLECTION_LABEL}.`,
-        timerLabel: 'Special Delivery closes in',
-    },
-    pickup: {
-        title: 'Collect in store before Christmas',
-        body: `Delivery before Christmas has closed. Order by ${PICKUP_ORDER_LABEL} and collect from our shop by 2pm.`,
-        timerLabel: 'Collection orders close in',
-    },
-    closed: {
-        title: 'We are closed for Christmas',
-        body: `You can order again from ${ORDERS_REOPEN_LABEL}. We post those orders from ${DISPATCH_RESUMES_LABEL}.`,
-    },
-    reopened: {
-        title: `Posted on ${DISPATCH_RESUMES_LABEL}`,
-        body: `We are on our Christmas break. Orders placed now are posted, or ready to collect, from ${DISPATCH_RESUMES_LABEL}.`,
-    },
-};
+/** The box under Add to Cart and in the cart. Tracked 24 is named while it is still open. */
+function inlineCopy(phase: ChristmasPhase, now: Date | null): Copy {
+    switch (phase) {
+        case 'shipping': {
+            const tracked24Open = !now || now.getTime() < TRACKED_24_CUTOFF.getTime();
+            const delivery = tracked24Open
+                ? `Tracked 24 until ${TRACKED_24_LABEL}. Special Delivery until ${LAST_SHIPPING_LABEL}.`
+                : `Special Delivery until ${LAST_SHIPPING_LABEL}.`;
+            return {
+                title: 'Order now for Christmas',
+                body: `${delivery} Then collect in store until ${LAST_COLLECTION_LABEL}.`,
+                timerLabel: 'Christmas shipping ends in',
+            };
+        }
+        case 'pickup':
+            return {
+                title: 'Collect in store before Christmas',
+                body: `Shipping has ended. Order by ${PICKUP_ORDER_LABEL} and collect from our shop by 2pm.`,
+                timerLabel: 'Store closing for Christmas in',
+            };
+        case 'closed':
+            return {
+                title: 'We are closed for Christmas',
+                body: `You can order again from ${ORDERS_REOPEN_LABEL}. We post those orders from ${DISPATCH_RESUMES_LABEL}.`,
+            };
+        case 'reopened':
+            return {
+                title: `Posted on ${DISPATCH_RESUMES_LABEL}`,
+                body: `We are on our Christmas break. Orders placed now are posted, or ready to collect, from ${DISPATCH_RESUMES_LABEL}.`,
+            };
+    }
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -108,9 +100,9 @@ function formatCompact(timeLeft: TimeLeft | null): string {
 }
 
 /**
- * Christmas last order times with a live countdown, by phase: Tracked 48 →
- * Tracked 24 → Special Delivery → collection only → closed → posted on
- * 12 Jan, then nothing. The dates live in utils/christmasDelivery.ts.
+ * Christmas countdown, by phase: shipping ends in… → store closing in…
+ * (collection only) → closed → posted on 12 Jan, then nothing. The dates
+ * live in utils/christmasDelivery.ts.
  *
  * Returns null once the period is over, so it can stay in the code. The time
  * left is only drawn after hydration (see useChristmasNow), so the server
@@ -136,14 +128,14 @@ export default function ChristmasDeliveryCountdown({
             >
                 <p className="m-0">
                     <GiftIcon aria-hidden="true" className="mr-1.5 inline h-4 w-4 -translate-y-px" />
-                    <strong className="font-semibold">{copy.title}</strong> {copy.body}
+                    <strong className="font-semibold">{copy.title}</strong>{copy.body ? ` ${copy.body}` : ''}
                 </p>
                 {deadline && (
                     <span
                         role="timer"
                         className="rounded-full bg-accent px-3 py-0.5 font-semibold tabular-nums text-accent-text"
                     >
-                        {formatCompact(timeLeft)} left
+                        {formatCompact(timeLeft)}
                     </span>
                 )}
                 {copy.extra && <p className="m-0 opacity-90">{copy.extra}</p>}
@@ -151,7 +143,7 @@ export default function ChristmasDeliveryCountdown({
         );
     }
 
-    const copy = INLINE_COPY[phase];
+    const copy = inlineCopy(phase, now);
     const units: [number | null, string][] = [
         [timeLeft?.days ?? null, 'days'],
         [timeLeft?.hours ?? null, 'hrs'],

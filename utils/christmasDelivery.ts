@@ -13,15 +13,17 @@
  * are London times.
  *
  * Phases:
- *   before TRACKED_48_CUTOFF                 → 'tracked48'
- *   TRACKED_48_CUTOFF – TRACKED_24_CUTOFF    → 'tracked24'
- *   TRACKED_24_CUTOFF – SPECIAL_DELIVERY_CUTOFF → 'special'
+ *   before SPECIAL_DELIVERY_CUTOFF           → 'shipping' (last shipping of the year)
  *   SPECIAL_DELIVERY_CUTOFF – PICKUP_ORDER_CUTOFF → 'pickup' (collection only)
  *   PICKUP_ORDER_CUTOFF – ORDERS_REOPEN      → 'closed' (nothing can be ordered)
  *   ORDERS_REOPEN – DISPATCH_RESUMES         → 'reopened' (posted on 12 Jan)
  *   from DISPATCH_RESUMES                    → null: nothing is shown, and the
  *                                              announcement bar goes back to
  *                                              its usual copy.
+ *
+ * The countdown shows two dates only: when shipping ends (Special Delivery,
+ * the last service to close) and then when the store closes (the last order
+ * for collection). Each service's own time is shown at checkout.
  */
 
 /** Tracked 48 closes: Friday 18 Dec, 13:00 London. */
@@ -59,12 +61,14 @@ export const ORDERS_REOPEN_LABEL = 'Sun 27 Dec';
 export const DISPATCH_RESUMES = new Date('2027-01-12T00:00:00Z');
 export const DISPATCH_RESUMES_LABEL = 'Tue 12 Jan';
 
-export type ChristmasPhase = 'tracked48' | 'tracked24' | 'special' | 'pickup' | 'closed' | 'reopened';
+export type ChristmasPhase = 'shipping' | 'pickup' | 'closed' | 'reopened';
+
+/** The last order for shipping: Special Delivery is the last service to close. */
+export const LAST_SHIPPING = SPECIAL_DELIVERY_CUTOFF;
+export const LAST_SHIPPING_LABEL = SPECIAL_DELIVERY_LABEL;
 
 const PHASE_ENDS: [ChristmasPhase, Date][] = [
-    ['tracked48', TRACKED_48_CUTOFF],
-    ['tracked24', TRACKED_24_CUTOFF],
-    ['special', SPECIAL_DELIVERY_CUTOFF],
+    ['shipping', LAST_SHIPPING],
     ['pickup', PICKUP_ORDER_CUTOFF],
     ['closed', ORDERS_REOPEN],
     ['reopened', DISPATCH_RESUMES],
@@ -80,9 +84,7 @@ export function getChristmasPhase(now: Date): ChristmasPhase | null {
 
 /** What the countdown counts down to in each phase; nothing while closed. */
 export function getPhaseDeadline(phase: ChristmasPhase): Date | null {
-    if (phase === 'tracked48') return TRACKED_48_CUTOFF;
-    if (phase === 'tracked24') return TRACKED_24_CUTOFF;
-    if (phase === 'special') return SPECIAL_DELIVERY_CUTOFF;
+    if (phase === 'shipping') return LAST_SHIPPING;
     if (phase === 'pickup') return PICKUP_ORDER_CUTOFF;
     return null;
 }
