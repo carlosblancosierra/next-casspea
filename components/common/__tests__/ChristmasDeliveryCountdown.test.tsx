@@ -53,7 +53,8 @@ describe('ChristmasDeliveryCountdown', () => {
         render(<ChristmasDeliveryCountdown variant="bar" />);
         expect(screen.getByText('Christmas shipping ends in')).toBeInTheDocument();
         expect(screen.getByRole('timer')).toHaveTextContent(/^3d 03h 00m 00s$/);
-        expect(screen.getByText('Then collect in store until Wed 23 Dec, 2pm')).toBeInTheDocument();
+        // Desktop only: on a phone the bar is the title and the timer.
+        expect(screen.getByText('Then collect in store until Wed 23 Dec, 2pm')).toHaveClass('hidden', 'md:block');
     });
 
     it('counts down to the store closing once shipping has ended', () => {
@@ -61,7 +62,7 @@ describe('ChristmasDeliveryCountdown', () => {
         render(<ChristmasDeliveryCountdown variant="bar" />);
         expect(screen.getByText('Store closing for Christmas in')).toBeInTheDocument();
         expect(screen.getByRole('timer')).toHaveTextContent(/^21h 00m 00s$/);
-        expect(screen.getByText('Collect in store: order by 12pm on Wed 23 Dec, collect by 2pm')).toBeInTheDocument();
+        expect(screen.getByText('Collect in store: order by 12pm on Wed 23 Dec, collect by 2pm')).toHaveClass('hidden', 'md:block');
     });
 
     it('offers collection only after shipping ends, until noon on the 23rd', () => {

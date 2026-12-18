@@ -122,9 +122,11 @@ export default function ChristmasDeliveryCountdown({
 
     if (variant === 'bar') {
         const copy = BAR_COPY[phase];
+        // Phones get the title and the timer only (side by side when they
+        // fit); the line with the date shows from md up.
         return (
             <div
-                className={`flex flex-1 flex-col items-center justify-center gap-y-1.5 px-6 text-center text-sm leading-6 text-primary-text-light md:flex-row md:flex-wrap md:gap-x-3 md:px-0 ${className}`}
+                className={`flex flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-1 px-6 text-center text-sm leading-6 text-primary-text-light md:gap-x-3 md:px-0 ${className}`}
             >
                 <p className="m-0">
                     <GiftIcon aria-hidden="true" className="mr-1.5 inline h-4 w-4 -translate-y-px" />
@@ -138,7 +140,7 @@ export default function ChristmasDeliveryCountdown({
                         {formatCompact(timeLeft)}
                     </span>
                 )}
-                {copy.extra && <p className="m-0 opacity-90">{copy.extra}</p>}
+                {copy.extra && <p className="m-0 hidden opacity-90 md:block">{copy.extra}</p>}
             </div>
         );
     }
