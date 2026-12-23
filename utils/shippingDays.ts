@@ -27,15 +27,15 @@ const SUMMER_BREAK_START = new Date('2026-08-01T00:00:00');
 const SUMMER_BREAK_END = new Date('2026-09-01T00:00:00'); // exclusive
 
 /**
- * Christmas break: nothing is posted or collected from 24 Dec until 12 Jan
- * (exclusive). Orders taken from 27 Dec are posted on 12 Jan, which falls out
+ * Christmas break: nothing is posted or collected from 24 Dec until 11 Jan
+ * (exclusive). Orders taken once we reopen are posted from 11 Jan, which falls out
  * of this: the earliest posting day and the collection days skip the break.
  * Kept in step with casspea-v2's DISPATCH_PAUSED_FROM / DISPATCH_RESUMES_ON,
  * which put the same day on the order and on Stripe. Local dates standing
  * for London days, like the summer break's.
  */
 export const CHRISTMAS_BREAK_START = new Date('2026-12-24T00:00:00');
-export const CHRISTMAS_BREAK_END = new Date('2027-01-12T00:00:00'); // exclusive
+export const CHRISTMAS_BREAK_END = new Date('2027-01-11T00:00:00'); // exclusive
 
 /**
  * "Now", as the London store sees it.
