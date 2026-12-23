@@ -634,14 +634,16 @@ describe('CheckoutShippingOptions at Christmas', () => {
         expect(onShippingOptionChange).toHaveBeenLastCalledWith(null);
     });
 
-    it('after reopening, posts on Tue 12 Jan and estimates arrival from then', async () => {
+    it('during the break, posts on Mon 11 Jan and estimates arrival from then', async () => {
         await showOptions('2026-12-28T10:00:00Z');
-        expect(paragraphs(/^Posting Tue 12 Jan$/).length).toBeGreaterThan(0);
+        expect(paragraphs(/^Posting Mon 11 Jan$/).length).toBeGreaterThan(0);
         expect(paragraphs(/Christmas delivery\.$/)).toHaveLength(0);
     });
 
-    it('says nothing about Christmas once posting has started again', async () => {
+    it('keeps saying we are closed after 11 January until the shop is opened again', async () => {
+        // utils/storeStatus.ts: STORE_CLOSED. The note's own Christmas lines are gone by then.
         await showOptions('2027-01-13T10:00:00Z');
-        expect(paragraphs(/Christmas/)).toHaveLength(0);
+        expect(paragraphs(/Christmas delivery\.$/)).toHaveLength(0);
+        expect(paragraphs(/^We are closed for Christmas$/)).toHaveLength(1);
     });
 });

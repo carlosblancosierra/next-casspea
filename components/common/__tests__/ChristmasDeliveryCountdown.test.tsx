@@ -7,6 +7,14 @@ import { getChristmasPhase } from '@/utils/christmasDelivery';
 
 jest.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
+// The shop is closed until further notice (utils/storeStatus.ts). A test that
+// checks what happens once it opens again turns this off.
+let mockStoreClosed = true;
+jest.mock('@/utils/storeStatus', () => {
+    const actual = jest.requireActual('@/utils/storeStatus');
+    return Object.defineProperty({ ...actual }, 'STORE_CLOSED', { get: () => mockStoreClosed });
+});
+
 // react-dom/server needs TextEncoder, which jsdom does not provide. Required
 // after the polyfill, because imports are hoisted above it.
 Object.assign(global, { TextEncoder });
@@ -17,6 +25,7 @@ const setUrl = (search: string) => window.history.replaceState(null, '', `/${sea
 beforeEach(() => {
     window.sessionStorage.clear();
     setUrl('');
+    mockStoreClosed = true;
 });
 
 afterEach(() => {
@@ -74,23 +83,30 @@ describe('ChristmasDeliveryCountdown', () => {
         expect(screen.getByRole('timer')).toHaveTextContent('21hrs');
     });
 
-    it('says we are closed until 27 December, without a timer', () => {
+    it('says we are closed and back on 11 January, without a timer', () => {
         setUrl('?xmasNow=2026-12-24T10:00:00Z');
         render(<ChristmasDeliveryCountdown variant="inline" />);
         expect(screen.getByText('We are closed for Christmas')).toBeInTheDocument();
-        expect(screen.getByText(/You can order again from Sun 27 Dec\. We post those orders from Tue 12 Jan\./)).toBeInTheDocument();
+        expect(screen.getByText(/We are back on Monday 11 January\. Until then we are not taking new orders\./)).toBeInTheDocument();
         expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     });
 
-    it('after reopening, says orders are posted on 12 January', () => {
+    it('says the same in the bar', () => {
         setUrl('?xmasNow=2026-12-28T10:00:00Z');
         render(<ChristmasDeliveryCountdown variant="bar" />);
-        expect(screen.getByText('Christmas break:')).toBeInTheDocument();
-        expect(screen.getByText(/orders placed now are posted on Tue 12 Jan/)).toBeInTheDocument();
+        expect(screen.getByText('We are closed for Christmas.')).toBeInTheDocument();
+        expect(screen.getByText(/We are back on Monday 11 January\./)).toBeInTheDocument();
         expect(screen.queryByRole('timer')).not.toBeInTheDocument();
     });
 
-    it('renders nothing once posting starts again on 12 January', () => {
+    it('stays closed after 11 January until the shop is opened again', () => {
+        setUrl('?xmasNow=2027-01-12T10:00:00Z');
+        render(<ChristmasDeliveryCountdown variant="inline" />);
+        expect(screen.getByText('We are closed for Christmas')).toBeInTheDocument();
+    });
+
+    it('renders nothing once the shop is open again after 11 January', () => {
+        mockStoreClosed = false;
         setUrl('?xmasNow=2027-01-12T10:00:00Z');
         const { container } = render(<ChristmasDeliveryCountdown variant="inline" />);
         expect(container).toBeEmptyDOMElement();
@@ -106,6 +122,7 @@ describe('ChristmasDeliveryCountdown', () => {
         expect(screen.getByText('We are closed for Christmas')).toBeInTheDocument();
         second.unmount();
 
+        mockStoreClosed = false;
         jest.setSystemTime(new Date('2027-01-13T10:00:00Z'));
         setUrl('?xmasNow=off');
         const { container } = render(<ChristmasDeliveryCountdown variant="inline" />);
@@ -121,7 +138,8 @@ describe('AnnouncementBar during Christmas', () => {
         expect(screen.queryByText('Free delivery on orders over £56')).not.toBeInTheDocument();
     });
 
-    it('goes back to the usual bar once posting starts again on 12 January', () => {
+    it('goes back to the usual bar once the shop is open again', () => {
+        mockStoreClosed = false;
         jest.useFakeTimers().setSystemTime(new Date('2027-01-12T10:00:00Z'));
         render(<AnnouncementBar christmasPhase={null} />);
         expect(screen.getByText('Free delivery on orders over £56')).toBeInTheDocument();
@@ -129,8 +147,9 @@ describe('AnnouncementBar during Christmas', () => {
     });
 
     it('drops the countdown when the visitor’s time is past the period, even if the server HTML had it', () => {
+        mockStoreClosed = false;
         setUrl('?xmasNow=2027-01-12T10:00:00Z');
-        render(<AnnouncementBar christmasPhase="reopened" />);
+        render(<AnnouncementBar christmasPhase="closed" />);
         expect(screen.getByText('Free delivery on orders over £56')).toBeInTheDocument();
     });
 

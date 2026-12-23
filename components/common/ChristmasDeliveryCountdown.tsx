@@ -9,6 +9,7 @@ import {
     getTimeLeft,
     LAST_COLLECTION_LABEL,
     LAST_SHIPPING_LABEL,
+    BACK_ON_LABEL,
     ORDERS_REOPEN_LABEL,
     PICKUP_ORDER_LABEL,
     TRACKED_24_CUTOFF,
@@ -49,7 +50,7 @@ const BAR_COPY: Record<ChristmasPhase, Copy> = {
     },
     closed: {
         title: 'We are closed for Christmas.',
-        body: `You can order again from ${ORDERS_REOPEN_LABEL}. We post those orders from ${DISPATCH_RESUMES_LABEL}.`,
+        body: `We are back on ${BACK_ON_LABEL}.`,
     },
     reopened: {
         title: 'Christmas break:',
@@ -80,7 +81,7 @@ function inlineCopy(phase: ChristmasPhase, now: Date | null): Copy {
         case 'closed':
             return {
                 title: 'We are closed for Christmas',
-                body: `You can order again from ${ORDERS_REOPEN_LABEL}. We post those orders from ${DISPATCH_RESUMES_LABEL}.`,
+                body: `We are back on ${BACK_ON_LABEL}. Until then we are not taking new orders.`,
             };
         case 'reopened':
             return {

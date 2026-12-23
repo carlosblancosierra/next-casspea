@@ -26,8 +26,8 @@ describe('Christmas last order times', () => {
         expect(SPECIAL_DELIVERY_CUTOFF.toISOString()).toBe('2026-12-22T13:00:00.000Z');
         expect(LAST_COLLECTION.toISOString()).toBe('2026-12-23T14:00:00.000Z');
         expect(PICKUP_ORDER_CUTOFF.toISOString()).toBe('2026-12-23T12:00:00.000Z');
-        expect(ORDERS_REOPEN.toISOString()).toBe('2026-12-27T00:00:00.000Z');
-        expect(DISPATCH_RESUMES.toISOString()).toBe('2027-01-12T00:00:00.000Z');
+        expect(ORDERS_REOPEN.toISOString()).toBe('2027-01-11T00:00:00.000Z');
+        expect(DISPATCH_RESUMES.toISOString()).toBe('2027-01-11T00:00:00.000Z');
     });
 
     it.each([
@@ -37,13 +37,18 @@ describe('Christmas last order times', () => {
         ['2026-12-22T13:00:00Z', 'pickup'],
         ['2026-12-23T11:59:59Z', 'pickup'],
         ['2026-12-23T12:00:00Z', 'closed'],
-        ['2026-12-26T23:59:59Z', 'closed'],
-        ['2026-12-27T00:00:00Z', 'reopened'],
-        ['2026-12-28T10:00:00Z', 'reopened'],
-        ['2027-01-11T23:59:59Z', 'reopened'],
-        ['2027-01-12T00:00:00Z', null],
-    ])('at %s the phase is %s', (iso, phase) => {
-        expect(getChristmasPhase(at(iso))).toBe(phase);
+        ['2026-12-28T10:00:00Z', 'closed'],
+        ['2027-01-10T23:59:59Z', 'closed'],
+        ['2027-01-11T00:00:00Z', null],
+    ])('with the shop opened again, at %s the phase is %s', (iso, phase) => {
+        expect(getChristmasPhase(at(iso), false)).toBe(phase);
+    });
+
+    it('stays closed after 11 January while the shop is closed until further notice', () => {
+        expect(getChristmasPhase(at('2026-12-23T12:00:00Z'), true)).toBe('closed');
+        expect(getChristmasPhase(at('2027-01-20T10:00:00Z'), true)).toBe('closed');
+        // Before collection ends, the switch changes nothing.
+        expect(getChristmasPhase(at('2026-12-22T13:00:00Z'), true)).toBe('pickup');
     });
 
     it('counts down to the end of shipping, then to the store closing, then to nothing', () => {
@@ -64,10 +69,9 @@ describe('Christmas last order times', () => {
         expect(parseXmasNow(null)).toBeNull();
     });
 
-    it('holds orders for 12 January only between reopening and then', () => {
-        expect(isHeldForJanuary(at('2026-12-26T10:00:00Z'))).toBe(false);
-        expect(isHeldForJanuary(at('2026-12-27T10:00:00Z'))).toBe(true);
-        expect(isHeldForJanuary(at('2027-01-12T10:00:00Z'))).toBe(false);
+    it('never holds orders for January: we reopen on the day posting starts', () => {
+        expect(isHeldForJanuary(at('2026-12-28T10:00:00Z'))).toBe(false);
+        expect(isHeldForJanuary(at('2027-01-11T10:00:00Z'))).toBe(false);
     });
 });
 
@@ -100,20 +104,20 @@ describe('Christmas notes on delivery options', () => {
 });
 
 describe('Christmas break in posting days', () => {
-    it('posts and collects nothing from 24 Dec to 11 Jan', () => {
+    it('posts and collects nothing from 24 Dec to 10 Jan', () => {
         expect(isShippingDay(new Date(2026, 11, 23))).toBe(true);
         expect(isShippingDay(new Date(2026, 11, 24))).toBe(false);
         expect(isShippingDay(new Date(2026, 11, 29))).toBe(false);
-        expect(isShippingDay(new Date(2027, 0, 11))).toBe(false);
-        expect(isShippingDay(new Date(2027, 0, 12))).toBe(true);
+        expect(isShippingDay(new Date(2027, 0, 10))).toBe(false);
+        expect(isShippingDay(new Date(2027, 0, 11))).toBe(true);
     });
 
-    it('posts an order taken after reopening on Tue 12 Jan', () => {
-        expect(getEarliestDispatch(at('2026-12-28T09:00:00Z'))).toEqual(new Date(2027, 0, 12));
+    it('posts nothing before Mon 11 Jan', () => {
+        expect(getEarliestDispatch(at('2026-12-28T09:00:00Z'))).toEqual(new Date(2027, 0, 11));
     });
 
-    it('offers 23 Dec and then 12 Jan to collect', () => {
+    it('offers 23 Dec and then 11 Jan to collect', () => {
         const days = getNextShippingDays(new Date(2026, 11, 22), 3);
-        expect(days).toEqual([new Date(2026, 11, 22), new Date(2026, 11, 23), new Date(2027, 0, 12)]);
+        expect(days).toEqual([new Date(2026, 11, 22), new Date(2026, 11, 23), new Date(2027, 0, 11)]);
     });
 });

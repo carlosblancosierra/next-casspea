@@ -130,19 +130,19 @@ describe('CheckoutStorePickUp', () => {
             });
         });
 
-        it('skips the break and says why the dates jump to 12 January', () => {
+        it('skips the break and says why the dates jump to 11 January', () => {
             render(<CheckoutStorePickUp />);
 
             const days = screen.getAllByRole('button').map(button => button.textContent);
-            expect(days.slice(0, 2)).toEqual(['Tomorrow23 Dec', 'Tue12 Jan']);
-            expect(screen.getByText(/Closed for Christmas from 24 Dec to 11 Jan\./)).toBeInTheDocument();
+            expect(days.slice(0, 2)).toEqual(['Tomorrow23 Dec', 'Mon11 Jan']);
+            expect(screen.getByText(/Closed for Christmas from 24 Dec to 10 Jan\./)).toBeInTheDocument();
         });
 
         it('follows the clock it is given, such as ?xmasNow', () => {
             render(<CheckoutStorePickUp now={new Date('2026-12-28T10:00:00Z')} />);
 
             const days = screen.getAllByRole('button').map(button => button.textContent);
-            expect(days[0]).toBe('Tue12 Jan');
+            expect(days[0]).toBe('Mon11 Jan');
         });
     });
 });

@@ -140,7 +140,7 @@ const CheckoutStorePickUp: React.FC<CheckoutStorePickUpProps> = ({ onChange, now
         </div>
         <p className="text-xs text-primary-text/70 dark:text-primary-text-light/70">
           Weekdays only.
-          {daysJumpTheBreak && ' Closed for Christmas from 24 Dec to 11 Jan.'}
+          {daysJumpTheBreak && ' Closed for Christmas from 24 Dec to 10 Jan.'}
         </p>
       </div>
 

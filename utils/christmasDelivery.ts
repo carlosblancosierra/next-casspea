@@ -12,6 +12,11 @@
  * London is on GMT (UTC+0) in December and January, so the "Z" times below
  * are London times.
  *
+ * Back on Monday 11 January, and closed until then: ORDERS_REOPEN and
+ * DISPATCH_RESUMES are the same moment, so there is no 'reopened' phase. The
+ * 'closed' phase also lasts for as long as STORE_CLOSED (utils/storeStatus.ts)
+ * is on, so the bar keeps saying we are closed until the shop is opened again.
+ *
  * Phases:
  *   before SPECIAL_DELIVERY_CUTOFF           → 'shipping' (last shipping of the year)
  *   SPECIAL_DELIVERY_CUTOFF – PICKUP_ORDER_CUTOFF → 'pickup' (collection only)
@@ -49,17 +54,21 @@ export const LAST_COLLECTION_LABEL = 'Wed 23 Dec, 2pm';
 export const PICKUP_ORDER_CUTOFF = new Date('2026-12-23T12:00:00Z');
 export const PICKUP_ORDER_LABEL = 'Wed 23 Dec, 12pm';
 
-/** Every option opens again: Sunday 27 Dec, 00:00 London. */
-export const ORDERS_REOPEN = new Date('2026-12-27T00:00:00Z');
-export const ORDERS_REOPEN_LABEL = 'Sun 27 Dec';
+/** We are back: Monday 11 Jan, 00:00 London. */
+export const ORDERS_REOPEN = new Date('2027-01-11T00:00:00Z');
+export const ORDERS_REOPEN_LABEL = 'Mon 11 Jan';
+/** The same day in full, for "We are back on …". */
+export const BACK_ON_LABEL = 'Monday 11 January';
 
 /**
- * Posting starts again: Tuesday 12 Jan. Orders taken from ORDERS_REOPEN are
+ * Posting starts again: Monday 11 Jan. Orders taken from ORDERS_REOPEN are
  * posted, or ready to collect, from this day. The days in between are not
  * shipping days (utils/shippingDays.ts).
  */
-export const DISPATCH_RESUMES = new Date('2027-01-12T00:00:00Z');
-export const DISPATCH_RESUMES_LABEL = 'Tue 12 Jan';
+export const DISPATCH_RESUMES = new Date('2027-01-11T00:00:00Z');
+export const DISPATCH_RESUMES_LABEL = 'Mon 11 Jan';
+
+import { STORE_CLOSED } from '@/utils/storeStatus';
 
 export type ChristmasPhase = 'shipping' | 'pickup' | 'closed' | 'reopened';
 
@@ -74,10 +83,15 @@ const PHASE_ENDS: [ChristmasPhase, Date][] = [
     ['reopened', DISPATCH_RESUMES],
 ];
 
-/** The phase at `now`, or null once the Christmas period is over. */
-export function getChristmasPhase(now: Date): ChristmasPhase | null {
+/**
+ * The phase at `now`, or null once the Christmas period is over. While
+ * `storeClosed` is on, the period never ends: it stays 'closed'.
+ */
+export function getChristmasPhase(now: Date, storeClosed: boolean = STORE_CLOSED): ChristmasPhase | null {
     const t = now.getTime();
     if (Number.isNaN(t)) return null;
+    // Closed until further notice: once collection has ended, stay closed.
+    if (storeClosed && t >= PICKUP_ORDER_CUTOFF.getTime()) return 'closed';
     const found = PHASE_ENDS.find(([, end]) => t < end.getTime());
     return found ? found[0] : null;
 }

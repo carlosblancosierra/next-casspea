@@ -14,6 +14,14 @@
 // STORE_ORDER_DEADLINE / STORE_REOPEN_LABEL below) to run the campaign again.
 export const SUMMER_BREAK_ENABLED = false;
 
+// Closed until further notice: no new orders, whatever the date. The cart and
+// checkout stop, and the announcement bar says when we are back. Flip it to
+// false to open the shop again. Independent of the Summer Break campaign, so
+// none of the summer UI shows while it is on.
+// Christmas 2026: closed from 23 December, back on Monday 11 January.
+export const STORE_CLOSED = true;
+export const STORE_CLOSED_REOPEN_LABEL = 'on Monday 11 January';
+
 // Friday 31 July 2026, 12:00 noon UK time (BST, +01:00).
 export const STORE_ORDER_DEADLINE = '2026-07-31T12:00:00+01:00';
 export const STORE_REOPEN_LABEL = 'the first week of September';
@@ -28,6 +36,7 @@ export function getStoreDeadline(deadlineIso?: string | null): Date | null {
 
 /** True while the shop is still accepting orders. */
 export function isStoreOpen(deadlineIso?: string | null, now: Date = new Date()): boolean {
+    if (STORE_CLOSED) return false;
     // Campaign disabled → the shop is always open.
     if (!SUMMER_BREAK_ENABLED) return true;
     const deadline = getStoreDeadline(deadlineIso);
