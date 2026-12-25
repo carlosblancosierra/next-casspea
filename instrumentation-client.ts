@@ -1,12 +1,17 @@
 import * as Sentry from '@sentry/nextjs';
 import { sentryOptions } from '@/config/sentry';
 import { installChunkReload } from '@/utils/chunkReload';
-import { isFromDeno } from '@/utils/sentryFilters';
+import { isFromDeno, isFromInjectedScript } from '@/utils/sentryFilters';
 import { installSentryReplay, replaysOnErrorSampleRate, replaysSessionSampleRate } from '@/utils/sentryReplay';
+import { installTranslationGuard, translationTags } from '@/utils/translationGuard';
 
 // A tab left open across a deploy asks for chunks that no longer exist; reload
 // it once instead of leaving the click dead. See utils/chunkReload.ts.
 installChunkReload();
+
+// Chrome's translate rewrites the page's text under React, and React then
+// crashed on the next update (CASSPEA-WEB-7). See utils/translationGuard.ts.
+installTranslationGuard();
 
 // Browser side: uncaught errors, unhandled promise rejections and anything
 // passed to captureError() in utils/analytics.ts.
@@ -25,7 +30,15 @@ Sentry.init({
 	// Scrapers that run our pages on Deno behind a Chrome user agent. Their
 	// fetch() gives no response body, so React's prefetch throws on it
 	// (CASSPEA-WEB-1). See utils/sentryFilters.ts.
-	beforeSend: event => (isFromDeno(event) ? null : event),
+	// Scripts injected by browsers and in-app browsers (Chrome's translate,
+	// Facebook's webview) fail inside the page but are not our code; see
+	// isFromInjectedScript. What is left is tagged with the page's language,
+	// so a translated page shows up as such.
+	beforeSend: event => {
+		if (isFromDeno(event) || isFromInjectedScript(event)) return null;
+		event.tags = { ...event.tags, ...translationTags() };
+		return event;
+	},
 	// Recorded only after statistics consent; see utils/sentryReplay.ts.
 	replaysSessionSampleRate,
 	replaysOnErrorSampleRate,
